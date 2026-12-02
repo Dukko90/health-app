@@ -1,7 +1,7 @@
 // Service worker: tiene in cache i file dell'app per l'uso offline.
 // Le chiamate allo script Google non passano di qui (altra origine).
-const VERSION = 'ta-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'stime.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'ta-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'stime.js', 'manifest.webmanifest', 'icons/icon-192-v2.png', 'icons/icon-512-v2.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

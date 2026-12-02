@@ -1,11 +1,11 @@
-/* Turboanalisi - colori di GitHub (Primer) con accento verde, tema chiaro e scuro come le altre app */
+/* Turboanalisi - colori di GitHub (Primer) con accento lavanda, tema chiaro e scuro come le altre app */
 :root {
   --header: #24292f;
   --header-fg: #ffffff;
-  --accent: #1a7f37;
-  --accent-fill: #1f883d;
-  --accent-soft: #dafbe1;
-  --primary: #1f883d;
+  --accent: #6f4fc9;
+  --accent-fill: #7357d0;
+  --accent-soft: #efeafc;
+  --primary: #7357d0;
   --primary-fg: #ffffff;
   --bg: #f6f8fa;
   --card: #ffffff;
@@ -20,7 +20,7 @@
   --s-blue: #0969da;   /* serie dati: kcal, passi */
   --s-green: #1a7f37;  /* serie dati: peso, dispendio */
   --badge-bg: #fff8c5; --badge-fg: #7d4e00;
-  --toast-bg: #24292f; --toast-fg: #ffffff; --toast-act: #4ac26b;
+  --toast-bg: #24292f; --toast-fg: #ffffff; --toast-act: #c4b3fb;
   --dot-ok: #4ac26b; --dot-pending: #fb8f44; --dot-off: #ff8182;
   --radius: 12px;
   --shadow: 0 1px 0 rgba(31, 35, 40, .04), 0 1px 3px rgba(31, 35, 40, .12);
@@ -32,10 +32,10 @@
   :root {
     --header: #010409;
     --header-fg: #f0f6fc;
-    --accent: #3fb950;
-    --accent-fill: #238636;
-    --accent-soft: #12261e;
-    --primary: #238636;
+    --accent: #b39dfa;
+    --accent-fill: #6e4fc4;
+    --accent-soft: #221c38;
+    --primary: #6e4fc4;
     --bg: #010409;
     --card: #0d1117;
     --text: #f0f6fc;
@@ -49,7 +49,7 @@
     --s-blue: #4493f8;
     --s-green: #3fb950;
     --badge-bg: #2e2a1e; --badge-fg: #d29922;
-    --toast-bg: #3d444d; --toast-fg: #f0f6fc; --toast-act: #3fb950;
+    --toast-bg: #3d444d; --toast-fg: #f0f6fc; --toast-act: #c4b3fb;
     --shadow: 0 0 0 1px #3d444d;
   }
 }
