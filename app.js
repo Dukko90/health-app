@@ -5,7 +5,7 @@ import { stime, mediaMobile } from './stime.js';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const APP_VERSION = '2026-12-02.2';
+const APP_VERSION = '2026-12-02.3';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const NS = 'ta:';
@@ -261,7 +261,8 @@ function renderToday() {
 }
 
 function renderSummary() {
-  const s = stime(misure(), giorni(), imp());
+  // le statistiche si fermano a ieri: il giorno in corso è incompleto
+  const s = stime(misure(), giorni(), imp(), addDays(todayStr(), -1));
   const el = $('#summary');
   if (!state.data) {
     el.innerHTML = `<div class="card"><h2>Benvenuto</h2><div class="empty">Collega lo script in Impostazioni per vedere le stime.</div></div>`;
@@ -270,8 +271,8 @@ function renderSummary() {
   const trendCls = s.kgSettimana == null ? '' : s.kgSettimana < 0 ? 'down' : 'up';
   const hero = s.reale != null
     ? `<div class="hero"><b>${fmt(s.reale)}</b><span>kcal al giorno</span></div>
-       <div class="hero-sub">Dispendio reale degli ultimi ${s.finestra} giorni, da quanto mangi e da come cambia il peso.</div>`
-    : `<div class="empty">Per il dispendio reale servono almeno ${s.pesateMin} pesate negli ultimi ${s.finestra} giorni: ne hai ${s.pesate || 0}${s.giorniDieta ? '' : ', e nessun giorno di dieta registrato'}.</div><div style="height:12px"></div>`;
+       <div class="hero-sub">Dispendio reale dei ${s.finestra} giorni fino a ieri, da quanto mangi e da come cambia il peso.</div>`
+    : `<div class="empty">Per il dispendio reale servono almeno ${s.pesateMin} pesate nei ${s.finestra} giorni fino a ieri: ne hai ${s.pesate || 0}${s.giorniDieta ? '' : ', e nessun giorno di dieta registrato'}.</div><div style="height:12px"></div>`;
   el.innerHTML = `<div class="card">
     <h2>Dispendio energetico</h2>
     ${hero}
@@ -391,7 +392,7 @@ function renderHistory() {
   $$('#rangeSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.r) === state.range));
   const el = $('#charts');
   if (!state.data) { el.innerHTML = '<div class="card"><div class="empty">Collega lo script in Impostazioni.</div></div>'; return; }
-  const fine = todayStr();
+  const fine = addDays(todayStr(), -1); // oggi è incompleto: lo storico si ferma a ieri
   const inizio = addDays(fine, -(state.range - 1));
   const dates = [];
   for (let d = inizio; d <= fine; d = addDays(d, 1)) dates.push(d);

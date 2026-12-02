@@ -26,6 +26,9 @@ assert.ok(Math.abs(s.peso4 - 77.65) < 1e-6);
 assert.ok(Math.abs(s.peso8 - 76.25) < 1e-6);
 assert.strictEqual(s.ultimoGirovita, 90);
 
+// il giorno in corso (dopo `fino`) non entra nelle statistiche
+const conOggi = stime([...misure, { data: '2026-11-21', peso: 200, passi: 99999 }], [...giorni, { data: '2026-11-21', kcal: 9999, minuti: 600 }], imp, '2026-11-20');
+assert.strictEqual(Math.round(conOggi.reale), 2585); assert.strictEqual(conOggi.ultimoPeso, s.ultimoPeso); assert.strictEqual(conOggi.minutiMedi, 15);
 // poche pesate: niente tendenza né dispendio reale
 const poche = stime(misure.slice(0, 6), giorni.slice(0, 6), imp);
 assert.strictEqual(poche.trend, null); assert.strictEqual(poche.reale, null);
@@ -33,4 +36,4 @@ assert.strictEqual(poche.trend, null); assert.strictEqual(poche.reale, null);
 assert.strictEqual(stime(misure, giorni, { ...imp, sesso: '' }).formula, null);
 // nessun dato
 assert.deepStrictEqual(Object.keys(stime([], [], imp)), ['fino', 'finestra']);
-console.log('stime: 16 controlli superati, uguali alla Dashboard');
+console.log('stime: 19 controlli superati, uguali alla Dashboard');

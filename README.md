@@ -17,7 +17,8 @@ Ad ogni rilascio incrementa `APP_VERSION` in `app.js` e `VERSION` in `sw.js`.
 
 ## Come si calcola
 
-- **Dispendio reale**: kcal medie della finestra (28 giorni) meno 7.700 kcal per ogni kg di variazione del peso, presa dalla retta di regressione delle pesate.
+- **Periodo**: le statistiche e lo storico si fermano a ieri, perché il giorno in corso è incompleto.
+- **Dispendio reale**: kcal medie della finestra (28 giorni fino a ieri) meno 7.700 kcal per ogni kg di variazione del peso, presa dalla retta di regressione delle pesate.
 - **Dispendio da formula**: metabolismo basale (Mifflin-St Jeor) × fattore base, più passi e allenamento coi pesi (MET).
 - **Previsione**: peso di tendenza più la variazione settimanale per il numero di settimane.
 

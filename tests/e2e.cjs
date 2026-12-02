@@ -102,6 +102,7 @@ const iso0 = iso(oggi);
       // la tastiera non si apre da sola
       assert.notStrictEqual(await page.evaluate(() => document.activeElement.tagName), 'INPUT');
       ok('nessun campo prende il fuoco da solo');
+      const heroPrima = await page.textContent('.hero b');
       // oggi non c'è peso: il primo + propone l'ultima pesata, il secondo aggiunge 0,1
       const ultimo = misureFoglio().filter(r => r[1] !== '').pop()[1];
       await page.click('.entry-row[data-k="peso"] button[data-d="1"]');
@@ -137,6 +138,8 @@ const iso0 = iso(oggi);
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       await page.waitForFunction(() => JSON.parse(localStorage.getItem('ta:outbox')).length === 0);
       assert.strictEqual(misureFoglio().find(r => gs.cellDate_(r[0]) === iso0)[3], 9000);
+      assert.strictEqual(await page.textContent('.hero b'), heroPrima);
+      ok('le misure di oggi non cambiano le statistiche, che si fermano a ieri');
       ok('offline: due modifiche fuse in coda, inviate al ritorno della rete (9.000 passi)');
       // giorno precedente: misura dimenticata in mezzo, in ordine
       await page.click('#dayPrev');
