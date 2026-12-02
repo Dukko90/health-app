@@ -1,0 +1,22 @@
+# Turboanalisi
+
+App personale che unisce dieta (Nutrition Panel), palestra (Scheda allenamento), peso, girovita e passi, e stima il dispendio energetico con una previsione del peso.
+
+- `apps-script/Code.gs`: backend Apps Script legato al foglio "Turboanalisi" (Drive, cartella [2.4] Turboanalisi).
+- `tests/backend.test.js`: test del backend con fogli simulati (`node tests/backend.test.js`).
+
+## Come si calcola
+
+- **Dispendio reale**: kcal medie della finestra (28 giorni) meno 7.700 kcal per ogni kg di variazione del peso, presa dalla retta di regressione delle pesate.
+- **Dispendio da formula**: metabolismo basale (Mifflin-St Jeor) × fattore base, più passi e allenamento coi pesi (MET).
+- **Previsione**: peso di tendenza più la variazione settimanale per il numero di settimane.
+
+Le stesse regole stanno nella Dashboard del foglio e nell'app: se ne cambi una, cambia anche l'altra.
+
+## Installazione dello script
+
+1. Apri il foglio Turboanalisi, Estensioni > Apps Script, incolla `Code.gs`.
+2. Esegui `setup()` e copia il token dal registro.
+3. Esegui `test()`: alla prima esecuzione concedi l'accesso agli altri fogli.
+4. Esegui `installaTrigger()`.
+5. Esegui il deployment > Nuovo deployment > Applicazione web (esegui come: me, accesso: chiunque) e copia l'URL.
