@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#24292f" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#010409" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Dieta, palestra, peso e passi: dispendio energetico e previsione del peso">
+  <title>Turboanalisi</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="tb-title">Turboanalisi</div>
+    <span class="sync-dot" id="syncDot" title="Sincronizzazione"></span>
+  </header>
+
+  <main>
+    <!-- OGGI -->
+    <section class="view" id="view-today">
+      <div id="summary"></div>
+      <div class="card" id="entryCard">
+        <div class="day-nav">
+          <button class="icon-btn" id="dayPrev" type="button" aria-label="Giorno prima">&#8249;</button>
+          <div class="day-label" id="dayLabel"></div>
+          <button class="icon-btn" id="dayNext" type="button" aria-label="Giorno dopo">&#8250;</button>
+        </div>
+        <div class="entry-list" id="entryList"></div>
+      </div>
+      <div class="card" id="dayCard"></div>
+    </section>
+
+    <!-- STORICO -->
+    <section class="view" id="view-history" hidden>
+      <div class="seg" id="rangeSeg">
+        <button data-r="28">4 settimane</button><button data-r="91">3 mesi</button><button data-r="365">1 anno</button>
+      </div>
+      <div id="charts"></div>
+    </section>
+
+    <!-- IMPOSTAZIONI -->
+    <section class="view" id="view-settings" hidden>
+      <div class="card">
+        <h2>Collegamento</h2>
+        <label class="field">URL dello script
+          <input id="cfgUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+        </label>
+        <label class="field">Token
+          <input id="cfgToken" type="password" autocomplete="off" placeholder="Token generato da setup()">
+        </label>
+        <button class="btn" id="cfgSave" type="button">Salva e prova</button>
+        <p class="muted" id="cfgStatus"></p>
+      </div>
+      <div class="card">
+        <h2>Profilo e parametri</h2>
+        <div class="list zebra" id="impList"></div>
+        <p class="muted small">Si cambiano nel foglio Turboanalisi, scheda Impostazioni (celle gialle).</p>
+      </div>
+      <div class="card">
+        <h2>Sincronizzazione</h2>
+        <p class="muted" id="queueInfo"></p>
+        <button class="btn ghost" id="syncNow" type="button">Aggiorna da Nutrition e palestra</button>
+      </div>
+      <p class="muted center small">Turboanalisi · versione <span id="appVersion"></span> · i dati restano nel tuo Google Sheet</p>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-view="today" class="on" type="button"><span class="ti"><svg class="ti-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4 6 6.5 6 10.5A6 6 0 0 1 6 13.5C6 10.5 8 9 9 7c1 2 2 2.5 3 3 0-2.5 0-4.5 0-7z"/></svg></span>Oggi</button>
+    <button data-view="history" type="button"><span class="ti"><svg class="ti-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3,18 9,12 13,15 21,6"/><polyline points="15,6 21,6 21,12"/></svg></span>Storico</button>
+    <button data-view="settings" type="button"><span class="ti">&#9881;</span>Impostazioni</button>
+  </nav>
+
+  <div class="tip" id="tip" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

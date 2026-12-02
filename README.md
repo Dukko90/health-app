@@ -2,8 +2,18 @@
 
 App personale che unisce dieta (Nutrition Panel), palestra (Scheda allenamento), peso, girovita e passi, e stima il dispendio energetico con una previsione del peso.
 
+App: https://dukko90.github.io/health-app/ (PWA, da installare con Chrome su Android).
+
+- `index.html`, `app.js`, `stime.js`, `styles.css`, `sw.js`: l'app, senza build.
 - `apps-script/Code.gs`: backend Apps Script legato al foglio "Turboanalisi" (Drive, cartella [2.4] Turboanalisi).
-- `tests/backend.test.js`: test del backend con fogli simulati (`node tests/backend.test.js`).
+
+## Test
+
+- `node tests/backend.test.js`: lo script su fogli simulati.
+- `node tests/stime.test.mjs`: le stime dell'app danno gli stessi numeri della Dashboard del foglio.
+- `node tests/e2e.cjs [cartella-screenshot]`: l'app in Chromium collegata al vero Code.gs su fogli simulati.
+
+Ad ogni rilascio incrementa `APP_VERSION` in `app.js` e `VERSION` in `sw.js`.
 
 ## Come si calcola
 
