@@ -2,6 +2,10 @@
 // se ne cambi una, cambia anche l'altra (e il README).
 
 const DAY = 86400000;
+// Composizione corporea: sotto queste soglie (a settimana) il valore si considera fermo.
+// Il girovita si misura con circa 1 cm di errore, quindi le variazioni piccole sono rumore.
+export const SOGLIA_KG = 0.1;   // kg di grasso o di massa magra a settimana
+export const SPAN_GIRO = 14;    // giorni minimi tra la prima e l'ultima misura di girovita
 
 function dayNum(s) { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / DAY); }
 function mean(a) { return a.length ? a.reduce((t, x) => t + x, 0) / a.length : null; }
@@ -68,7 +72,38 @@ export function stime(misure, giorni, imp, fino = '') {
   out.bilancio = out.reale != null ? out.kcalMedie - out.reale : null;
   out.peso4 = out.trend != null ? out.trend + out.kgSettimana * 4 : null;
   out.peso8 = out.trend != null ? out.trend + out.kgSettimana * 8 : null;
+
+  // Composizione corporea dal girovita: Relative Fat Mass (Woolcott e Bergman 2018),
+  // % grasso = 64 (uomo) o 76 (donna) - 20 x altezza / girovita.
+  const girovite = conGiro.filter(m => dentro(m.data));
+  out.misureGiro = girovite.length;
+  out.giroMin = imp.giroMin || 4;
+  out.giroTrend = null; out.cmSettimana = null;
+  const span = girovite.length ? dayNum(girovite[girovite.length - 1].data) - dayNum(girovite[0].data) : 0;
+  if (girovite.length >= out.giroMin && span >= SPAN_GIRO) {
+    const r = regression(girovite.map(m => dayNum(m.data)), girovite.map(m => m.girovita));
+    if (r) { out.giroTrend = r.at(fine); out.cmSettimana = r.slope * 7; }
+  }
+  const giro = out.giroTrend != null ? out.giroTrend : out.ultimoGirovita;
+  out.grassoPerc = imp.sesso && imp.altezza && giro
+    ? (String(imp.sesso).toUpperCase() === 'F' ? 76 : 64) - 20 * imp.altezza / giro : null;
+  out.massaGrassa = out.grassoPerc != null && out.pesoCalcoli != null ? out.pesoCalcoli * out.grassoPerc / 100 : null;
+  out.massaMagra = out.massaGrassa != null ? out.pesoCalcoli - out.massaGrassa : null;
+  // variazione settimanale: derivata di peso x %grasso rispetto a peso e girovita
+  out.grassoSettimana = out.cmSettimana != null && out.kgSettimana != null && out.grassoPerc != null
+    ? out.kgSettimana * out.grassoPerc / 100 + out.pesoCalcoli * 20 * imp.altezza / giro ** 2 / 100 * out.cmSettimana : null;
+  out.magraSettimana = out.grassoSettimana != null ? out.kgSettimana - out.grassoSettimana : null;
+  out.composizione = statoComposizione(out.grassoSettimana, out.magraSettimana);
   return out;
+}
+
+/** Etichetta da variazione settimanale di grasso e massa magra (kg). Stessa regola della Dashboard. */
+export function statoComposizione(g, m) {
+  if (g == null || m == null) return null;
+  const su = x => x > SOGLIA_KG, giu = x => x < -SOGLIA_KG;
+  if (giu(g)) return su(m) ? 'Ricomposizione' : giu(m) ? 'Perdi grasso e massa magra' : 'Perdi grasso';
+  if (su(g)) return su(m) ? 'Aumenti massa magra e grasso' : giu(m) ? 'Aumenti grasso, perdi massa magra' : 'Aumenti grasso';
+  return su(m) ? 'Aumenti massa magra' : giu(m) ? 'Perdi massa magra' : 'Stabile';
 }
 
 /** Media mobile semplice su `n` pesate (le ultime n fino a ciascuna), per la linea del grafico. */

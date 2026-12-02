@@ -32,7 +32,7 @@ for (let k = 42; k >= 1; k--) {
 }
 const imp = [];
 for (let i = 0; i < 20; i++) imp[i] = [];
-Object.assign(imp, { 3: ['Sesso', 'M'], 4: ['Anno', 1998], 5: ['Altezza', 178], 8: ['F', 28], 9: ['P', 7], 10: ['K', 7700], 11: ['F', 1.15], 12: ['P', 0.0005], 13: ['M', 5], 14: ['C', 5], 17: ['N', 'NUT'], 18: ['G', 'GYM'], 19: ['S', ''] });
+Object.assign(imp, { 3: ['Sesso', 'M'], 4: ['Anno', 1998], 5: ['Altezza', 178], 8: ['F', 28], 9: ['P', 7], 10: ['K', 7700], 11: ['F', 1.15], 12: ['P', 0.0005], 13: ['M', 5], 14: ['C', 5], 15: ['G', 4], 17: ['N', 'NUT'], 18: ['G', 'GYM'], 19: ['S', ''] });
 const fogli = {
   turbo: new SS('Turboanalisi', { Misure: new Sheet('Misure', misure, 400), Giorni: new Sheet('Giorni', [['Data']], 400), Impostazioni: new Sheet('Impostazioni', imp, 20) }),
   NUT: new SS('Nutrition', {
@@ -83,7 +83,7 @@ const iso0 = iso(oggi);
       await page.fill('#cfgToken', 'segreto');
       await page.click('#cfgSave');
       await page.waitForFunction(() => document.querySelector('#cfgStatus').textContent.includes('Collegato'));
-      await page.waitForFunction(() => document.querySelectorAll('#impList .li').length === 10);
+      await page.waitForFunction(() => document.querySelectorAll('#impList .li').length === 11);
       assert.ok(chiamate.includes('sync'));
       ok('collegamento allo script e prima sincronizzazione da Nutrition e palestra');
       assert.ok(fogli.turbo.sheets.Giorni.getLastRow() > 40);
@@ -97,6 +97,11 @@ const iso0 = iso(oggi);
     const hero = await page.textContent('.hero b');
     assert.ok(/^\d\.\d{3}$/.test(hero.trim()), 'dispendio reale: ' + hero);
     if (scheme === 'light') ok('riepilogo con dispendio reale ' + hero.trim() + ' kcal');
+    const comp = (await page.textContent('.hero-txt')).trim();
+    const grasso = await page.evaluate(() => [...document.querySelectorAll('.stat')].find(x => x.textContent.includes('Massa grassa stimata')).querySelector('b').textContent);
+    assert.ok(comp.length > 3 && /^\d+%$/.test(grasso.trim()), comp + ' ' + grasso);
+    if (SHOTS) await page.locator('#composizione').screenshot({ path: path.join(SHOTS, `composizione-${scheme}.png`) });
+    if (scheme === 'light') ok(`composizione dal girovita: ${comp}, massa grassa ${grasso.trim()}`);
 
     if (scheme === 'light') {
       // la tastiera non si apre da sola

@@ -1,7 +1,7 @@
 // Le stime dell'app devono dare gli stessi numeri della Dashboard del foglio
 // (provata il 2 dicembre 2026 con questi dati: 2.585 / 1.741 / 2.417 / +168 / -385 / 77,7 / 76,3).
 import assert from 'assert';
-import { stime } from '../stime.js';
+import { stime, statoComposizione } from '../stime.js';
 
 const misure = [], giorni = [];
 for (let i = 0; i < 20; i++) {
@@ -36,4 +36,28 @@ assert.strictEqual(poche.trend, null); assert.strictEqual(poche.reale, null);
 assert.strictEqual(stime(misure, giorni, { ...imp, sesso: '' }).formula, null);
 // nessun dato
 assert.deepStrictEqual(Object.keys(stime([], [], imp)), ['fino', 'finestra']);
-console.log('stime: 19 controlli superati, uguali alla Dashboard');
+
+// composizione corporea dal girovita (Dashboard righe 28-36, provata su una copia del foglio:
+// 5 misure / 88,1 cm / -0,70 cm a sett. / 23,14% / 18,29 kg / 60,76 kg / -0,338 / -0,012 / Perdi grasso)
+const mg = misure.map((m, i) => ({ ...m, girovita: i % 4 === 0 ? 90 - 0.1 * i : null }));
+const c = stime(mg, giorni, imp);
+const r3 = x => Math.round(x * 1000) / 1000;
+assert.strictEqual(c.misureGiro, 5);
+assert.strictEqual(r3(c.giroTrend), 88.1);
+assert.strictEqual(r3(c.cmSettimana), -0.7);
+assert.strictEqual(r3(c.grassoPerc), 23.137);
+assert.strictEqual(r3(c.massaGrassa), 18.29);
+assert.strictEqual(r3(c.massaMagra), 60.76);
+assert.strictEqual(r3(c.grassoSettimana), -0.338);
+assert.strictEqual(r3(c.magraSettimana), -0.012);
+assert.strictEqual(c.composizione, 'Perdi grasso');
+// misure di girovita su meno di 14 giorni: percentuale sì, direzione no
+const corte = stime(misure.map((m, i) => ({ ...m, girovita: i >= 10 && i % 3 === 0 ? 89 : null })), giorni, imp);
+assert.strictEqual(corte.cmSettimana, null); assert.strictEqual(corte.composizione, null); assert.ok(corte.grassoPerc > 0);
+// le etichette
+assert.strictEqual(statoComposizione(-0.3, 0.2), 'Ricomposizione');
+assert.strictEqual(statoComposizione(-0.3, -0.3), 'Perdi grasso e massa magra');
+assert.strictEqual(statoComposizione(0.05, 0.2), 'Aumenti massa magra');
+assert.strictEqual(statoComposizione(0.2, 0.2), 'Aumenti massa magra e grasso');
+assert.strictEqual(statoComposizione(0.05, -0.05), 'Stabile');
+console.log('stime: 34 controlli superati, uguali alla Dashboard');

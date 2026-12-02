@@ -21,6 +21,7 @@ Ad ogni rilascio incrementa `APP_VERSION` in `app.js` e `VERSION` in `sw.js`.
 - **Dispendio reale**: kcal medie della finestra (28 giorni fino a ieri) meno 7.700 kcal per ogni kg di variazione del peso, presa dalla retta di regressione delle pesate.
 - **Dispendio da formula**: metabolismo basale (Mifflin-St Jeor) × fattore base, più passi e allenamento coi pesi (MET).
 - **Previsione**: peso di tendenza più la variazione settimanale per il numero di settimane.
+- **Composizione corporea**: % di grasso con la Relative Fat Mass (Woolcott e Bergman 2018: 64 per gli uomini, 76 per le donne, meno 20 × altezza / girovita), sul girovita di tendenza. La variazione settimanale di grasso viene da come cambiano insieme peso e girovita; la massa magra è il resto. Sotto 0,1 kg a settimana un valore conta come fermo. Servono almeno 4 misure di girovita su 14 giorni. Il valore assoluto ha un margine di circa 5 punti; la direzione è più affidabile.
 
 Le stesse regole stanno nella Dashboard del foglio e nell'app: se ne cambi una, cambia anche l'altra.
 

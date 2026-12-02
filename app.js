@@ -5,7 +5,7 @@ import { stime, mediaMobile } from './stime.js';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const APP_VERSION = '2026-12-02.3';
+const APP_VERSION = '2026-12-02.4';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const NS = 'ta:';
@@ -266,6 +266,7 @@ function renderSummary() {
   const el = $('#summary');
   if (!state.data) {
     el.innerHTML = `<div class="card"><h2>Benvenuto</h2><div class="empty">Collega lo script in Impostazioni per vedere le stime.</div></div>`;
+    $('#composizione').innerHTML = '';
     return;
   }
   const trendCls = s.kgSettimana == null ? '' : s.kgSettimana < 0 ? 'down' : 'up';
@@ -287,6 +288,34 @@ function renderSummary() {
       <div class="stat"><small>Tra 8 settimane</small><b>${fmt(s.peso8, 1)} kg</b><span>con l'apporto attuale</span></div>
     </div>` : ''}
   </div>`;
+  $('#composizione').innerHTML = cardComposizione(s);
+}
+
+/** Composizione corporea dal girovita: stima di massa grassa e direzione (grasso o massa magra). */
+function cardComposizione(s) {
+  const i = imp();
+  let corpo;
+  if (!i.sesso || !i.altezza) {
+    corpo = `<div class="empty">Completa sesso e altezza nel foglio per stimare la massa grassa.</div>`;
+  } else if (s.grassoPerc == null) {
+    corpo = `<div class="empty">Inserisci il girovita per stimare la massa grassa.</div>`;
+  } else {
+    const kg = (x, cls) => `<span class="${x == null ? '' : x < -0.1 ? cls[0] : x > 0.1 ? cls[1] : ''}">${x == null ? '–' : signed(x, 2) + ' kg a settimana'}</span>`;
+    const manca = s.composizione ? '' : s.kgSettimana == null
+      ? `servono ${s.pesateMin} pesate nei ${s.finestra} giorni (ne hai ${s.pesate || 0})`
+      : `servono ${s.giroMin} misure di girovita su almeno 2 settimane (ne hai ${s.misureGiro})`;
+    corpo = `${s.composizione
+      ? `<div class="hero"><b class="hero-txt">${esc(s.composizione)}</b></div><div class="hero-sub">Direzione degli ultimi ${s.finestra} giorni, da come cambiano insieme peso e girovita.</div>`
+      : `<div class="empty">Per capire se perdi grasso o muscolo ${manca}.</div><div style="height:12px"></div>`}
+    <div class="stats">
+      <div class="stat"><small>Massa grassa stimata</small><b>${fmt(s.grassoPerc, 0)}%</b><span>${fmt(s.massaGrassa, 1)} kg, margine ±5 punti</span></div>
+      <div class="stat"><small>Girovita${s.giroTrend != null ? ' di tendenza' : ''}</small><b>${fmt(s.giroTrend ?? s.ultimoGirovita, 1)} cm</b><span class="${s.cmSettimana == null ? '' : s.cmSettimana < 0 ? 'down' : 'up'}">${s.cmSettimana == null ? 'ultima misura' : signed(s.cmSettimana, 2) + ' cm a settimana'}</span></div>
+      <div class="stat"><small>Grasso</small><b>${fmt(s.massaGrassa, 1)} kg</b>${kg(s.grassoSettimana, ['down', 'up'])}</div>
+      <div class="stat"><small>Massa magra</small><b>${fmt(s.massaMagra, 1)} kg</b>${kg(s.magraSettimana, ['up', 'down'])}</div>
+    </div>
+    <p class="muted small" style="margin:10px 0 0">Stima indiretta (Relative Fat Mass): il valore assoluto può sbagliare di circa 5 punti, la direzione è più affidabile. La massa magra comprende muscoli, acqua e glicogeno: nelle prime settimane di dieta scende anche senza perdere muscolo. Misura il girovita all'ombelico, al mattino a digiuno, a fine espirazione, 1 o 2 volte a settimana.</p>`;
+  }
+  return `<div class="card"><h2>Composizione corporea</h2>${corpo}</div>`;
 }
 
 function renderEntry() {
@@ -547,6 +576,7 @@ function renderSettings() {
     li('Kcal per passo e kg', fmt(i.kcalPasso, 4)),
     li('MET pesi', fmt(i.met, 1)),
     li('Cambio giorno', 'alle ' + (i.cambioGiorno ?? 5)),
+    li('Misure di girovita minime', fmt(i.giroMin ?? 4)),
   ].join('') : '<div class="empty">Collega lo script per leggerli.</div>';
   $('#appVersion').textContent = APP_VERSION;
   updateSyncDot();

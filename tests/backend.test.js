@@ -150,7 +150,7 @@ prova('le fonti non vengono mai modificate', () => {
 
 prova('bootstrap: impostazioni lette e limite di giorni', () => {
   const b = call({ action: 'bootstrap', days: 3 });
-  assert.strictEqual(b.impostazioni.sesso, 'M'); assert.strictEqual(b.impostazioni.kcalKg, 7700);
+  assert.strictEqual(b.impostazioni.sesso, 'M'); assert.strictEqual(b.impostazioni.kcalKg, 7700); assert.strictEqual(b.impostazioni.giroMin, 4);
   assert.ok(b.misure.every(m => m.data >= '2026-11-29' || b.oggi > '2026-12-05'));
 });
 
