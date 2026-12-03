@@ -7,7 +7,7 @@ function turbo() {
   const imp = [];
   imp[3] = ['Sesso', 'M']; imp[4] = ['Anno', 1990]; imp[5] = ['Altezza', 180];
   imp[8] = ['Finestra', 28]; imp[9] = ['Pesate', 7]; imp[10] = ['Kcal kg', 7700]; imp[11] = ['Fattore', 1.15];
-  imp[12] = ['Passo', 0.0005]; imp[13] = ['MET', 5]; imp[14] = ['Cambio', 5];
+  imp[12] = ['Passo', 0.0005]; imp[13] = ['Kcal serie', 0.1]; imp[14] = ['Cambio', 5];
   imp[17] = ['Nutrition', 'NUT']; imp[18] = ['Gym', 'GYM']; imp[19] = ['Sync', ''];
   for (let i = 0; i < 20; i++) imp[i] = imp[i] || [];
   return new SS('Turboanalisi', {
@@ -151,6 +151,7 @@ prova('le fonti non vengono mai modificate', () => {
 prova('bootstrap: impostazioni lette e limite di giorni', () => {
   const b = call({ action: 'bootstrap', days: 3 });
   assert.strictEqual(b.impostazioni.sesso, 'M'); assert.strictEqual(b.impostazioni.kcalKg, 7700); assert.strictEqual(b.impostazioni.giroMin, 4);
+  assert.strictEqual(b.impostazioni.kcalSerie, 0.1);
   assert.ok(b.misure.every(m => m.data >= '2026-11-29' || b.oggi > '2026-12-05'));
 });
 

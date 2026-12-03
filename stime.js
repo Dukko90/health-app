@@ -24,7 +24,7 @@ export function regression(xs, ys) {
 
 /**
  * Stime alla data `fino` (yyyy-MM-dd; vuota = ultimo giorno con dati, come la Dashboard).
- * misure: [{ data, peso, girovita, passi }], giorni: [{ data, kcal, minuti }], imp: impostazioni dal foglio.
+ * misure: [{ data, peso, girovita, passi }], giorni: [{ data, kcal, minuti, serie }], imp: impostazioni dal foglio.
  * La finestra comprende i giorni con data > fino - finestra (come ">"&(B2-B3) nel foglio).
  */
 export function stime(misure, giorni, imp, fino = '') {
@@ -56,6 +56,8 @@ export function stime(misure, giorni, imp, fino = '') {
   out.kcalMedie = mean(g.filter(x => x.kcal > 0).map(x => x.kcal));
   out.giorniDieta = g.filter(x => x.kcal > 0).length;
   out.minutiMedi = g.reduce((t, x) => t + (x.minuti || 0), 0) / finestra;
+  // serie allenanti (senza riscaldamento) al giorno: misurano la palestra meglio della durata, che dipende dalle pause
+  out.serieMedie = g.reduce((t, x) => t + (x.serie || 0), 0) / finestra;
 
   const kcalKg = imp.kcalKg || 7700;
   out.reale = out.kcalMedie != null && out.kgSettimana != null ? out.kcalMedie - out.kgSettimana / 7 * kcalKg : null;
@@ -66,7 +68,7 @@ export function stime(misure, giorni, imp, fino = '') {
     : null;
   out.formula = out.basale != null
     ? out.basale * (imp.fattore || 1.15) + (out.passiMedi || 0) * (imp.kcalPasso || 0.0005) * out.pesoCalcoli
-      + (imp.met || 5) * out.pesoCalcoli * out.minutiMedi / 60
+      + (imp.kcalSerie || 0.1) * out.pesoCalcoli * out.serieMedie
     : null;
   out.differenza = out.reale != null && out.formula != null ? out.reale - out.formula : null;
   out.bilancio = out.reale != null ? out.kcalMedie - out.reale : null;
