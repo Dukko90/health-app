@@ -30,7 +30,7 @@ const G_COLS = 9;
 // Impostazioni: valori in colonna B
 const IMP = {
   SESSO: 4, ANNO: 5, ALTEZZA: 6,
-  FINESTRA: 9, PESATE_MIN: 10, KCAL_KG: 11, FATTORE: 12, KCAL_PASSO: 13, MET: 14, CAMBIO_GIORNO: 15, GIRO_MIN: 16,
+  FINESTRA: 9, PESATE_MIN: 10, KCAL_KG: 11, FATTORE: 12, KCAL_PASSO: 13, KCAL_SERIE: 14, CAMBIO_GIORNO: 15, GIRO_MIN: 16,
   ID_NUTRITION: 18, ID_GYM: 19, ULTIMA_SYNC: 20,
 };
 
@@ -247,7 +247,7 @@ function impostazioni_() {
     kcalKg: num_(at(IMP.KCAL_KG)) || 7700,
     fattore: num_(at(IMP.FATTORE)) || 1.15,
     kcalPasso: num_(at(IMP.KCAL_PASSO)) || 0.0005,
-    met: num_(at(IMP.MET)) || 5,
+    kcalSerie: num_(at(IMP.KCAL_SERIE)) || 0.1,
     cambioGiorno: cambioGiorno_(at(IMP.CAMBIO_GIORNO)),
     giroMin: num_(at(IMP.GIRO_MIN)) || 4,
     ultimaSync: sync instanceof Date ? Utilities.formatDate(sync, TZ, "yyyy-MM-dd'T'HH:mm") : '',

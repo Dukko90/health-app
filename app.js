@@ -5,7 +5,7 @@ import { stime, mediaMobile } from './stime.js';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const APP_VERSION = '2026-12-02.4';
+const APP_VERSION = '2026-12-03.1';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const NS = 'ta:';
@@ -574,7 +574,7 @@ function renderSettings() {
     li('Kcal per kg', fmt(i.kcalKg)),
     li('Fattore base', fmt(i.fattore, 2)),
     li('Kcal per passo e kg', fmt(i.kcalPasso, 4)),
-    li('MET pesi', fmt(i.met, 1)),
+    li('Kcal per serie e kg', fmt(i.kcalSerie ?? 0.1, 2)),
     li('Cambio giorno', 'alle ' + (i.cambioGiorno ?? 5)),
     li('Misure di girovita minime', fmt(i.giroMin ?? 4)),
   ].join('') : '<div class="empty">Collega lo script per leggerli.</div>';
