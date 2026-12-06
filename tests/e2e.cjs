@@ -60,7 +60,9 @@ const iso0 = iso(oggi);
 (async () => {
   await new Promise(r => server.listen(0, r));
   const base = `http://localhost:${server.address().port}/`;
-  const browser = await chromium.launch();
+  // browser: CHROME se indicato, altrimenti Brave se installato, altrimenti il Chromium di Playwright
+  const exe = process.env.CHROME || ['/usr/bin/brave', '/usr/bin/chromium'].find(f => fs.existsSync(f));
+  const browser = await chromium.launch({ executablePath: exe });
   let n = 0;
   const ok = msg => { n++; console.log('ok  ' + msg); };
   for (const scheme of ['light', 'dark']) {
@@ -100,6 +102,7 @@ const iso0 = iso(oggi);
     const comp = (await page.textContent('.hero-txt')).trim();
     const grasso = await page.evaluate(() => [...document.querySelectorAll('.stat')].find(x => x.textContent.includes('Massa grassa stimata')).querySelector('b').textContent);
     assert.ok(comp.length > 3 && /^\d+%$/.test(grasso.trim()), comp + ' ' + grasso);
+    if (SHOTS) await page.locator('#summary').screenshot({ path: path.join(SHOTS, `riepilogo-${scheme}.png`) });
     if (SHOTS) await page.locator('#composizione').screenshot({ path: path.join(SHOTS, `composizione-${scheme}.png`) });
     if (scheme === 'light') ok(`composizione dal girovita: ${comp}, massa grassa ${grasso.trim()}`);
 
@@ -134,6 +137,7 @@ const iso0 = iso(oggi);
       rete = false;
       await page.fill('.entry-row[data-k="passi"] input', '8500');
       await page.press('.entry-row[data-k="passi"] input', 'Enter');
+      await page.waitForTimeout(300); // il primo invio fallisce (niente rete) prima della seconda modifica, che così si fonde
       await page.fill('.entry-row[data-k="passi"] input', '9000');
       await page.press('.entry-row[data-k="passi"] input', 'Enter');
       await page.waitForTimeout(300);
@@ -146,6 +150,19 @@ const iso0 = iso(oggi);
       assert.strictEqual(await page.textContent('.hero b'), heroPrima);
       ok('le misure di oggi non cambiano le statistiche, che si fermano a ieri');
       ok('offline: due modifiche fuse in coda, inviate al ritorno della rete (9.000 passi)');
+      // "Con oggi": le statistiche includono subito il giorno in corso e ricopiano Nutrition e palestra
+      chiamate = [];
+      await page.click('#periodoSeg button[data-p="oggi"]');
+      await page.waitForSelector('#toast:not([hidden])');
+      assert.ok(chiamate.includes('sync'), 'sincronizzazione chiesta');
+      assert.ok((await page.textContent('.hero-sub')).includes('fino a oggi'));
+      assert.notStrictEqual(await page.textContent('.hero b'), heroPrima, 'la pesata di oggi entra nella stima');
+      assert.strictEqual(await page.evaluate(() => localStorage.getItem('ta:conOggi')), JSON.stringify(iso0));
+      if (SHOTS) await page.locator('#summary').screenshot({ path: path.join(SHOTS, 'riepilogo-con-oggi-light.png') });
+      ok('Con oggi: stima ricalcolata col giorno in corso (' + (await page.textContent('.hero b')).trim() + ' kcal) e dati ricopiati');
+      await page.click('#periodoSeg button[data-p="ieri"]');
+      assert.strictEqual(await page.textContent('.hero b'), heroPrima);
+      ok('Fino a ieri: si torna alla stima di prima');
       // giorno precedente: misura dimenticata in mezzo, in ordine
       await page.click('#dayPrev');
       await page.click('#dayPrev');
