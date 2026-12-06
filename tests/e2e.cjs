@@ -188,7 +188,7 @@ const iso0 = iso(oggi);
     const grafici = await page.$$eval('.chart svg', s => s.length);
     assert.ok(grafici >= 3);
     // medie del periodo: kcal e proteine sui giorni con il diario, passi sui giorni con i passi
-    const medie = await page.$$eval('#charts .stats.tre .stat b', b => b.map(x => x.textContent.trim()));
+    const medie = await page.$$eval('#charts .medie .stat b', b => b.map(x => x.textContent.trim()));
     {
       const fine = new Date(oggi); fine.setDate(fine.getDate() - 1);
       const inizio = new Date(fine); inizio.setDate(inizio.getDate() - 27);
@@ -197,11 +197,11 @@ const iso0 = iso(oggi);
       const P = misureFoglio().map(r => [gs.cellDate_(r[0]), r[3]]).filter(([dt, v]) => dentro(dt) && v !== '');
       const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
       const f = n => Math.round(n).toLocaleString('it-IT', { useGrouping: 'always' });
-      assert.deepStrictEqual(medie, [f(avg(G.map(g => g.kcal))), f(avg(G.map(g => g.p))) + ' g', f(avg(P.map(([, v]) => v)))]);
+      assert.deepStrictEqual(medie, [f(avg(G.map(g => g.kcal))), f(avg(P.map(([, v]) => v))), ...['p', 'c', 'l'].map(k => f(avg(G.map(g => g[k]))) + ' g')]);
     }
     if (scheme === 'light') {
       ok(grafici + ' grafici disegnati');
-      ok(`medie del periodo: ${medie.join(' · ')} (kcal, proteine, passi)`);
+      ok(`medie del periodo: ${medie.join(' · ')} (kcal, passi, proteine, carboidrati, grassi)`);
       const box = await page.locator('.chart').first().boundingBox();
       await page.mouse.move(box.x + box.width - 20, box.y + 60);
       assert.ok(await page.isVisible('#tip'));

@@ -5,7 +5,7 @@ import { stime, mediaMobile } from './stime.js';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const APP_VERSION = '2026-12-06.3';
+const APP_VERSION = '2026-12-06.4';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const NS = 'ta:';
@@ -452,11 +452,15 @@ function renderHistory() {
   const dieta = dates.map(d => G[d]).filter(g => g && g.kcal > 0);
   const conPassi = dates.map(d => M[d]).filter(m => m && m.passi != null);
   const stimati = dieta.filter(g => g.stimato).length;
-  cards.push(`<div class="card"><h2>Medie del periodo<small>${state.range === 28 ? '4 settimane' : state.range === 91 ? '3 mesi' : '1 anno'} ${conOggi() ? 'fino a oggi' : 'fino a ieri'}</small></h2>
-    <div class="stats tre">
+  cards.push(`<div class="card medie"><h2>Medie del periodo<small>${state.range === 28 ? '4 settimane' : state.range === 91 ? '3 mesi' : '1 anno'} ${conOggi() ? 'fino a oggi' : 'fino a ieri'}</small></h2>
+    <div class="stats">
       <div class="stat"><small>Kcal</small><b>${fmt(media(dieta.map(g => g.kcal)))}</b><span>${dieta.length} giorni${stimati ? `, ${stimati} stimati` : ''}</span></div>
-      <div class="stat"><small>Proteine</small><b>${fmt(media(dieta.map(g => g.p)))} g</b><span>${dieta.length} giorni</span></div>
       <div class="stat"><small>Passi</small><b>${fmt(media(conPassi.map(m => m.passi)))}</b><span>${conPassi.length} giorni</span></div>
+    </div>
+    <div class="stats tre" style="margin-top:8px">
+      <div class="stat"><small>Proteine</small><b>${fmt(media(dieta.map(g => g.p)))} g</b></div>
+      <div class="stat"><small>Carboidrati</small><b>${fmt(media(dieta.map(g => g.c)))} g</b></div>
+      <div class="stat"><small>Grassi</small><b>${fmt(media(dieta.map(g => g.l)))} g</b></div>
     </div></div>`);
   cards.push(chartCard('peso', 'Peso', 'kg', [
     { name: 'Pesata', type: 'dot', color: 'var(--s-green)', values: dates.map(d => (M[d] ? M[d].peso : null)) },
