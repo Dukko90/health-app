@@ -152,7 +152,7 @@ const iso0 = iso(oggi);
       ok('offline: due modifiche fuse in coda, inviate al ritorno della rete (9.000 passi)');
       // "Con oggi": le statistiche includono subito il giorno in corso e ricopiano Nutrition e palestra
       chiamate = [];
-      await page.click('#periodoSeg button[data-p="oggi"]');
+      await page.click('#summary .periodo-seg button[data-p="oggi"]');
       await page.waitForSelector('#toast:not([hidden])');
       assert.ok(chiamate.includes('sync'), 'sincronizzazione chiesta');
       assert.ok((await page.textContent('.hero-sub')).includes('fino a oggi'));
@@ -160,7 +160,7 @@ const iso0 = iso(oggi);
       assert.strictEqual(await page.evaluate(() => localStorage.getItem('ta:conOggi')), JSON.stringify(iso0));
       if (SHOTS) await page.locator('#summary').screenshot({ path: path.join(SHOTS, 'riepilogo-con-oggi-light.png') });
       ok('Con oggi: stima ricalcolata col giorno in corso (' + (await page.textContent('.hero b')).trim() + ' kcal) e dati ricopiati');
-      await page.click('#periodoSeg button[data-p="ieri"]');
+      await page.click('#summary .periodo-seg button[data-p="ieri"]');
       assert.strictEqual(await page.textContent('.hero b'), heroPrima);
       ok('Fino a ieri: si torna alla stima di prima');
       // giorno precedente: misura dimenticata in mezzo, in ordine
@@ -196,6 +196,20 @@ const iso0 = iso(oggi);
       await page.click('#rangeSeg button[data-r="91"]');
       await page.waitForSelector('.chart svg');
       ok('cambio periodo a 3 mesi');
+      // selettore anche nello storico: "Con oggi" aggiunge il giorno in corso alla tabella
+      const righe = () => page.$$eval('.days .dr:not(.head)', r => r.length);
+      const primaR = await righe();
+      await page.click('#charts .periodo-seg button[data-p="oggi"]');
+      await page.waitForSelector('#charts .periodo-seg button[data-p="oggi"].on');
+      assert.strictEqual(await righe(), primaR + 1);
+      assert.ok((await page.textContent('#charts')).includes('oggi è incluso'));
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'storico-con-oggi-light.png') });
+      await page.click('#charts .periodo-seg button[data-p="ieri"]');
+      assert.strictEqual(await righe(), primaR);
+      await page.click('.tabbar button[data-view="today"]');
+      assert.ok(await page.isVisible('#summary .periodo-seg button[data-p="ieri"].on'));
+      await page.click('.tabbar button[data-view="history"]');
+      ok('selettore nello storico: oggi aggiunto e tolto, stessa scelta della vista Oggi');
       await page.click('#rangeSeg button[data-r="28"]');
     }
     if (SHOTS) {

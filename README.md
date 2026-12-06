@@ -18,7 +18,7 @@ Ad ogni rilascio incrementa `APP_VERSION` in `app.js` e `VERSION` in `sw.js`.
 
 ## Come si calcola
 
-- **Periodo**: le statistiche e lo storico si fermano a ieri, perché il giorno in corso è incompleto. Il selettore **Con oggi** in cima alla vista Oggi li fa arrivare subito al giorno in corso (e ricopia Nutrition e palestra); vale fino al cambio giorno, poi torna "Fino a ieri". La Dashboard del foglio resta sempre fino a ieri.
+- **Periodo**: le statistiche e lo storico si fermano a ieri, perché il giorno in corso è incompleto. Il selettore **Con oggi** in cima alle viste Oggi e Storico (la scelta è una sola per entrambe) li fa arrivare subito al giorno in corso (e ricopia Nutrition e palestra); vale fino al cambio giorno, poi torna "Fino a ieri". La Dashboard del foglio resta sempre fino a ieri.
 - **Dispendio reale**: kcal medie della finestra (28 giorni fino a ieri) meno 7.700 kcal per ogni kg di variazione del peso, presa dalla retta di regressione delle pesate.
 - **Dispendio da formula**: metabolismo basale (Mifflin-St Jeor) × fattore base, più passi e allenamento coi pesi. L'allenamento si conta a serie allenanti (riscaldamento escluso): 0,1 kcal per kg di peso per serie, cioè circa 9 kcal a serie a 90 kg, pause comprese. La durata non si usa, perché dipende da quanto sono lunghe le pause.
 - **Previsione**: peso di tendenza più la variazione settimanale per il numero di settimane.

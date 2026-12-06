@@ -5,7 +5,7 @@ import { stime, mediaMobile } from './stime.js';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const APP_VERSION = '2026-12-06.1';
+const APP_VERSION = '2026-12-06.2';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const NS = 'ta:';
@@ -51,6 +51,12 @@ function todayStr() {
 /** Ultimo giorno delle statistiche: ieri (oggi è incompleto), oppure oggi se hai scelto "Con oggi". */
 function conOggi() { return state.conOggi === todayStr(); }
 function fineStime() { return conOggi() ? todayStr() : addDays(todayStr(), -1); }
+/** Selettore "Fino a ieri | Con oggi", uguale in Oggi e Storico. */
+function periodoSeg() {
+  return `<div class="seg periodo-seg">
+    <button type="button" data-p="ieri"${conOggi() ? '' : ' class="on"'}>Fino a ieri</button><button type="button" data-p="oggi"${conOggi() ? ' class="on"' : ''}>Con oggi</button>
+  </div>`;
+}
 function numIn(v) {
   const s = String(v ?? '').trim().replace(',', '.');
   if (!s) return null;
@@ -279,9 +285,7 @@ function renderSummary() {
     ? `<div class="hero"><b>${fmt(s.reale)}</b><span>kcal al giorno</span></div>
        <div class="hero-sub">Dispendio reale dei ${s.finestra} giorni ${fino}${conOggi() ? ' (oggi è ancora incompleto)' : ''}, da quanto mangi e da come cambia il peso.</div>`
     : `<div class="empty">Per il dispendio reale servono almeno ${s.pesateMin} pesate nei ${s.finestra} giorni ${fino}: ne hai ${s.pesate || 0}${s.giorniDieta ? '' : ', e nessun giorno di dieta registrato'}.</div><div style="height:12px"></div>`;
-  el.innerHTML = `<div class="seg" id="periodoSeg">
-    <button type="button" data-p="ieri"${conOggi() ? '' : ' class="on"'}>Fino a ieri</button><button type="button" data-p="oggi"${conOggi() ? ' class="on"' : ''}>Con oggi</button>
-  </div>
+  el.innerHTML = `${periodoSeg()}
   <div class="card">
     <h2>Dispendio energetico</h2>
     ${hero}
@@ -467,7 +471,7 @@ function renderHistory() {
   cards.push(`<div class="card"><h2>Giorno per giorno</h2>${righe.length
     ? `<div class="days"><div class="dr head"><span>Giorno</span><span>Peso</span><span>Kcal</span><span>Passi</span><span>Palestra</span></div>${righe.join('')}</div><p class="muted small">* giorno stimato${conOggi() ? ' · oggi è incluso ma ancora incompleto' : ''}</p>`
     : '<div class="empty">Nessun dato in questo periodo.</div>'}</div>`);
-  el.innerHTML = cards.join('');
+  el.innerHTML = periodoSeg() + cards.join('');
   $$('.chart', el).forEach(c => drawChart(c));
 }
 
@@ -608,14 +612,14 @@ function bind() {
   $('#dayPrev').onclick = () => { state.day = addDays(state.day, -1); renderToday(); };
   $('#dayNext').onclick = () => { if (state.day < todayStr()) { state.day = addDays(state.day, 1); renderToday(); } };
   // "Con oggi": statistiche e storico includono subito il giorno in corso, ricopiando ora Nutrition e palestra
-  $('#summary').addEventListener('click', e => {
-    const b = e.target.closest('#periodoSeg button');
+  $('main').addEventListener('click', e => {
+    const b = e.target.closest('.periodo-seg button');
     if (!b) return;
     const oggi = b.dataset.p === 'oggi';
     if (oggi === conOggi()) return;
     state.conOggi = oggi ? todayStr() : '';
     store.set('conOggi', state.conOggi);
-    renderSummary();
+    render();
     if (oggi) { flush(); loadData({ sync: true, showToast: true }); }
   });
   $$('#rangeSeg button').forEach(b => { b.onclick = () => { state.range = Number(b.dataset.r); store.set('range', state.range); renderHistory(); }; });
