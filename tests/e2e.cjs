@@ -88,6 +88,13 @@ const iso0 = iso(oggi);
       assert.ok(riga, 'riga di oggi nel foglio');
       assert.strictEqual(riga[1], Math.round((ultimo + 0.1) * 100) / 100);
       ok(`+ due volte: peso ${riga[1]} salvato nel foglio (ultimo era ${ultimo})`);
+      // pesata con due decimali: né arrotondata nel foglio né nell'app
+      await page.fill('.entry-row[data-k="peso"] input', '81.37');
+      await page.press('.entry-row[data-k="peso"] input', 'Enter');
+      await page.waitForFunction(() => !document.querySelector('#syncDot').classList.contains('pending'));
+      assert.strictEqual(misureFoglio().find(r => gs.cellDate_(r[0]) === iso0)[1], 81.37);
+      assert.strictEqual(await page.inputValue('.entry-row[data-k="peso"] input'), '81.37');
+      ok('pesata 81.37 salvata e mostrata con due decimali');
       // scrittura a mano con la virgola
       await page.click('.entry-row[data-k="girovita"] input');
       assert.strictEqual(await page.evaluate(() => document.activeElement.selectionEnd - document.activeElement.selectionStart), 0);
@@ -182,6 +189,9 @@ const iso0 = iso(oggi);
       assert.ok(palestra.every(x => !x.includes("'")));
       if (SHOTS) await page.locator('.days').screenshot({ path: path.join(SHOTS, 'giorni-light.png') });
       ok('giorno per giorno: palestra in serie e kg, non in minuti');
+      const pesi = await page.$$eval('.days .dr:not(.head) span:nth-child(2)', x => x.map(e => e.textContent));
+      assert.ok(pesi.filter(p => p !== '–').every(p => /^\d+\.\d\d$/.test(p)), pesi.join(' '));
+      ok('pesate nella tabella con due decimali');
       // selettore anche nello storico: "Con oggi" aggiunge il giorno in corso alla tabella
       const righe = () => page.$$eval('.days .dr:not(.head)', r => r.length);
       const primaR = await righe();

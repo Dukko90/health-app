@@ -274,7 +274,7 @@ function renderSummary() {
     <div class="stats">
       <div class="stat"><small>Kcal medie</small><b>${fmt(s.kcalMedie)}</b><span>${s.giorniDieta || 0} giorni registrati</span></div>
       <div class="stat"><small>Bilancio medio</small><b>${signed(s.bilancio)}</b><span>${s.bilancio == null ? 'kcal al giorno' : s.bilancio < 0 ? 'deficit, kcal al giorno' : 'surplus, kcal al giorno'}</span></div>
-      <div class="stat"><small>Peso di tendenza</small><b>${fmt(s.trend ?? s.ultimoPeso, 1)} kg</b><span class="${trendCls}">${s.kgSettimana == null ? (s.ultimoPeso != null ? 'ultima pesata' : 'nessuna pesata') : signed(s.kgSettimana, 2) + ' kg a settimana'}</span></div>
+      <div class="stat"><small>Peso di tendenza</small><b>${s.trend != null ? fmt(s.trend, 1) : fmt(s.ultimoPeso, 2)} kg</b><span class="${trendCls}">${s.kgSettimana == null ? (s.ultimoPeso != null ? 'ultima pesata' : 'nessuna pesata') : signed(s.kgSettimana, 2) + ' kg a settimana'}</span></div>
       <div class="stat"><small>Da formula</small><b>${fmt(s.formula)}</b><span>${s.formula == null ? 'completa il profilo nel foglio' : s.differenza == null ? 'kcal al giorno' : 'reale ' + signed(s.differenza) + ' kcal'}</span></div>
     </div>
     ${s.peso4 != null ? `<div class="stats" style="margin-top:8px">
@@ -335,7 +335,7 @@ function ultimoTxt(c, day) {
   const m = misuraDi(day);
   if (m && m[c.k] != null) return '';
   const prev = misure().filter(x => x.data < day && x[c.k] != null).pop();
-  return prev ? ` · ultimo ${fmt(prev[c.k], c.dec ? 1 : 0)} il ${shortDay(prev.data)}` : '';
+  return prev ? ` · ultimo ${fmt(prev[c.k], c.dec || 0)} il ${shortDay(prev.data)}` : '';
 }
 
 function bindEntryRow(row) {
@@ -445,7 +445,7 @@ function renderHistory() {
       <div class="stat"><small>Grassi</small><b>${fmt(media(dieta.map(g => g.l)))} g</b></div>
     </div></div>`);
   cards.push(chartCard('peso', 'Peso', 'kg', [
-    { name: 'Pesata', type: 'dot', color: 'var(--s-green)', values: dates.map(d => (M[d] ? M[d].peso : null)) },
+    { name: 'Pesata', type: 'dot', color: 'var(--s-green)', dec: 2, values: dates.map(d => (M[d] ? M[d].peso : null)) },
     { name: 'Media 7 pesate', type: 'line', color: 'var(--s-green)', values: dates.map(d => mm[d] ?? null) },
   ], dates, 1));
   cards.push(chartCard('kcal', 'Kcal e dispendio reale', 'kcal', [
@@ -463,7 +463,7 @@ function renderHistory() {
   // la tabella: ogni valore dei grafici si legge anche senza toccarli
   const righe = dates.slice().reverse().filter(d => M[d] || G[d]).map(d => {
     const m = M[d] || {}, g = G[d] || {};
-    return `<div class="dr"><span>${shortDay(d)}</span><span>${fmt(m.peso, 1)}</span><span>${g.kcal ? fmt(g.kcal) + (g.stimato ? '*' : '') : '–'}</span><span>${fmt(m.passi)}</span><span>${g.serie ? fmt(g.serie) + (g.volume ? `<small>${fmt(g.volume)} kg</small>` : '') : '–'}</span></div>`;
+    return `<div class="dr"><span>${shortDay(d)}</span><span>${fmt(m.peso, 2)}</span><span>${g.kcal ? fmt(g.kcal) + (g.stimato ? '*' : '') : '–'}</span><span>${fmt(m.passi)}</span><span>${g.serie ? fmt(g.serie) + (g.volume ? `<small>${fmt(g.volume)} kg</small>` : '') : '–'}</span></div>`;
   });
   cards.push(`<div class="card"><h2>Giorno per giorno</h2>${righe.length
     ? `<div class="days"><div class="dr head"><span>Giorno</span><span>Peso</span><span>Kcal</span><span>Passi</span><span>Serie</span></div>${righe.join('')}</div><p class="muted small">* giorno stimato · serie e kg di palestra senza riscaldamento${conOggi() ? ' · oggi è incluso ma ancora incompleto' : ''}</p>`
@@ -549,7 +549,7 @@ function drawChart(box) {
       if (s.values[i] == null) return;
       const r = document.createElement('div'); r.className = 'tr';
       const k = document.createElement('i'); k.style.background = s.color;
-      const b = document.createElement('b'); b.textContent = fmt(s.values[i], dec) + ' ' + unit + (s.est && s.est[i] ? ' (stimato)' : '');
+      const b = document.createElement('b'); b.textContent = fmt(s.values[i], s.dec ?? dec) + ' ' + unit + (s.est && s.est[i] ? ' (stimato)' : '');
       const nm = document.createElement('span'); nm.className = 'muted'; nm.textContent = s.name;
       r.append(k, b, nm); tip.appendChild(r);
     });

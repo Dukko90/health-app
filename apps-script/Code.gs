@@ -229,8 +229,8 @@ function setMisura_(req) {
 /** Numero di una misura: null se vuoto, altrimenti deve stare nell'intervallo plausibile. */
 function misuraNum_(v, nome, min, max) {
   if (v === null || v === undefined || v === '') return null;
-  const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
-  if (!isFinite(n) || n < min || n > max) throw new Error(nome + ' non valido: ' + v);
+  const n = numOrNull_(v);
+  if (n === null || n < min || n > max) throw new Error(nome + ' non valido: ' + v);
   return Math.round(n * 100) / 100;
 }
 
