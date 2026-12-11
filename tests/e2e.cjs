@@ -62,7 +62,7 @@ const iso0 = iso(oggi);
     await page.click('.tabbar button[data-view="today"]');
     await page.waitForSelector('.hero b');
     const hero = await page.textContent('.hero b');
-    assert.ok(/^\d\.\d{3}$/.test(hero.trim()), 'dispendio reale: ' + hero);
+    assert.ok(/^\d,\d{3}$/.test(hero.trim()), 'dispendio reale: ' + hero);
     if (scheme === 'light') ok('riepilogo con dispendio reale ' + hero.trim() + ' kcal');
     assert.ok((await page.textContent('#summary .hero-sub')).includes('grasso e massa magra'));
     assert.ok(!(await page.isVisible('#summary .avviso')));
@@ -164,7 +164,7 @@ const iso0 = iso(oggi);
       const G = gs.handle_({ action: 'bootstrap', token: 'segreto' }).giorni.filter(g => dentro(g.data) && g.kcal > 0);
       const P = misureFoglio().map(r => [gs.cellDate_(r[0]), r[3]]).filter(([dt, v]) => dentro(dt) && v !== '');
       const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-      const f = n => Math.round(n).toLocaleString('it-IT', { useGrouping: 'always' });
+      const f = n => Math.round(n).toLocaleString('en-US', { useGrouping: 'always' });
       assert.deepStrictEqual(medie, [f(avg(G.map(g => g.kcal))), f(avg(P.map(([, v]) => v))), ...['p', 'c', 'l'].map(k => f(avg(G.map(g => g[k]))) + ' g')]);
     }
     if (scheme === 'light') {
@@ -178,7 +178,7 @@ const iso0 = iso(oggi);
       await page.waitForSelector('.chart svg');
       ok('cambio periodo a 3 mesi');
       const palestra = await page.$$eval('.days .dr:not(.head) span:last-child', x => x.map(e => e.textContent));
-      assert.ok(palestra.includes('115.280 kg'), palestra.join(' '));
+      assert.ok(palestra.includes('115,280 kg'), palestra.join(' '));
       assert.ok(palestra.every(x => !x.includes("'")));
       if (SHOTS) await page.locator('.days').screenshot({ path: path.join(SHOTS, 'giorni-light.png') });
       ok('giorno per giorno: palestra in serie e kg, non in minuti');

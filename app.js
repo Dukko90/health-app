@@ -4,7 +4,7 @@ import { $, $$, pausa, creaStore, dateStr, parseDate, addDays, esc, toast, conRo
 import { stime, mediaMobile } from './stime.js';
 
 
-const APP_VERSION = '2026-12-11.5';
+const APP_VERSION = '2026-12-11.6';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const store = creaStore('ta:');
@@ -47,16 +47,19 @@ function periodoSeg() {
     <button type="button" data-p="ieri"${conOggi() ? '' : ' class="on"'}>Fino a ieri</button><button type="button" data-p="oggi"${conOggi() ? ' class="on"' : ''}>Con oggi</button>
   </div>`;
 }
+/** Numero scritto dall'utente: punto decimale e virgole delle migliaia (1,250.5); una virgola da sola vale come decimale (tastiere italiane). */
 function numIn(v) {
-  const s = String(v ?? '').trim().replace(',', '.');
+  const s = (s => /^-?\d{1,3}(,\d{3})+(\.\d*)?$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.'))(String(v ?? '').trim());
   if (!s) return null;
   const n = Number(s);
   return isFinite(n) ? n : NaN;
 }
+/** Numeri sempre col punto decimale e la virgola delle migliaia (1,234.5); le date restano in italiano. */
+const NUM_LOCALE = 'en-US';
 function fmt(n, dec = 0) {
-  return n == null || !isFinite(n) ? '–' : Number(n).toLocaleString('it-IT', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' });
+  return n == null || !isFinite(n) ? '–' : Number(n).toLocaleString(NUM_LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: 'always' });
 }
-function fmtIn(n, dec) { return n == null ? '' : Number(n).toLocaleString('it-IT', { maximumFractionDigits: dec, useGrouping: false }); }
+function fmtIn(n, dec) { return n == null ? '' : Number(n).toLocaleString(NUM_LOCALE, { maximumFractionDigits: dec, useGrouping: false }); }
 function signed(n, dec = 0) { return n == null ? '–' : (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), dec); }
 function prettyDay(s) {
   const t = todayStr();
@@ -327,7 +330,7 @@ function renderEntry() {
   $$('#entryList .entry-row').forEach(bindEntryRow);
 }
 
-/** "· ultimo 80,4 il 28 nov" sotto il nome, se il giorno mostrato non ha ancora quel valore. */
+/** "· ultimo 80.4 il 28 nov" sotto il nome, se il giorno mostrato non ha ancora quel valore. */
 function ultimoTxt(c, day) {
   const m = misuraDi(day);
   if (m && m[c.k] != null) return '';
