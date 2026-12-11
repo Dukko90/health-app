@@ -4,7 +4,7 @@ import { $, $$, pausa, creaStore, dateStr, parseDate, addDays, esc, toast, conRo
 import { stime, mediaMobile } from './stime.js';
 
 
-const APP_VERSION = '2026-12-11.6';
+const APP_VERSION = '2026-12-11.7';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const store = creaStore('ta:');
