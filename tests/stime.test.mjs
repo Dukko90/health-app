@@ -53,6 +53,33 @@ assert.strictEqual(r3(c.massaMagra), 60.76);
 assert.strictEqual(r3(c.grassoSettimana), -0.338);
 assert.strictEqual(r3(c.magraSettimana), -0.012);
 assert.strictEqual(c.composizione, 'Perdi grasso');
+// con il girovita il dispendio reale separa grasso (7.700 kcal/kg) e massa magra (1.000 kcal/kg):
+// 2200 - (-0,338 x 7700 + -0,012 x 1000) / 7 = 2.573 (Dashboard B17)
+assert.strictEqual(s.metodo, 'peso');
+assert.strictEqual(c.metodo, 'composizione');
+assert.strictEqual(r(c.reale), 2573);
+assert.strictEqual(r(c.bilancio), -373);
+assert.strictEqual(r(c.differenza), 216);
+// avvisi di stima non affidabile: pesate su 19 giorni, allenamenti iniziati da meno di 4 settimane
+assert.strictEqual(c.avvisi.length, 2);
+assert.ok(/coprono solo 19 giorni/.test(c.avvisi[0]));
+assert.ok(/Allenamenti dal 1 nov/.test(c.avvisi[1]) && !/sembrano grasso/.test(c.avvisi[1]));
+assert.ok(/sembrano grasso/.test(s.avvisi[1]), 'senza girovita l\'acqua si scambia per grasso');
+assert.deepStrictEqual(poche.avvisi, []);
+{
+  // 60 giorni: pesate e allenamenti da tanto, creatina iniziata 10 giorni fa (dopo una pausa di un mese)
+  const m2 = [], g2 = [];
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10);
+    m2.push({ data: d, peso: 80, girovita: null, passi: 8000 });
+    g2.push({ data: d, kcal: 2200, serie: i % 2 ? 15 : 0, creatina: i < 10 || i >= 50 ? 5 : 0 });
+  }
+  const a = stime(m2, g2, imp).avvisi;
+  assert.strictEqual(a.length, 1);
+  assert.ok(/^Creatina dal 21 ott/.test(a[0]), a[0]);
+  // creatina da più di 4 settimane senza pause: nessun avviso
+  assert.deepStrictEqual(stime(m2, g2.map(x => ({ ...x, creatina: 5 })), imp).avvisi, []);
+}
 // misure di girovita su meno di 14 giorni: percentuale sì, direzione no
 const corte = stime(misure.map((m, i) => ({ ...m, girovita: i >= 10 && i % 3 === 0 ? 89 : null })), giorni, imp);
 assert.strictEqual(corte.cmSettimana, null); assert.strictEqual(corte.composizione, null); assert.ok(corte.grassoPerc > 0);
@@ -62,4 +89,4 @@ assert.strictEqual(statoComposizione(-0.3, -0.3), 'Perdi grasso e massa magra');
 assert.strictEqual(statoComposizione(0.05, 0.2), 'Aumenti massa magra');
 assert.strictEqual(statoComposizione(0.2, 0.2), 'Aumenti massa magra e grasso');
 assert.strictEqual(statoComposizione(0.05, -0.05), 'Stabile');
-console.log('stime: 35 controlli superati, uguali alla Dashboard');
+console.log('stime: ' + (46 + 3) + ' controlli superati, uguali alla Dashboard');

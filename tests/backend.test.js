@@ -12,7 +12,7 @@ function turbo() {
   for (let i = 0; i < 20; i++) imp[i] = imp[i] || [];
   return new SS('Turboanalisi', {
     Misure: new Sheet('Misure', [['Data', 'Peso (kg)', 'Girovita (cm)', 'Passi', 'Note']], 400),
-    Giorni: new Sheet('Giorni', [['Data', 'Kcal']], 3),
+    Giorni: new Sheet('Giorni', [['Data', 'Kcal']], 3, 9), // 9 colonne come il foglio vero prima della creatina
     Impostazioni: new Sheet('Impostazioni', imp, 20),
   });
 }
@@ -103,6 +103,16 @@ prova('sync: dieta dalla scheda Giorni di Nutrition, giorni stimati compresi', (
   assert.strictEqual(g['2026-11-29'].stimato, true);
 });
 
+prova('sync: creatina da Nutrition nella nuova colonna J di Giorni (aggiunta se manca)', () => {
+  const s = f.turbo.sheets.Giorni;
+  assert.strictEqual(s.getMaxColumns(), 10);
+  assert.strictEqual(s.data[0][9], 'Creatina (g)');
+  const g = Object.fromEntries(ctx.bootstrap_(0).giorni.map(x => [x.data, x]));
+  assert.strictEqual(g['2026-11-29'].creatina, 5);
+  assert.strictEqual(g['2026-11-28'].creatina, 0);
+  assert.strictEqual(g['2026-12-01'].creatina, 0, 'giorno con sola palestra');
+});
+
 prova('sync: palestra dalla scheda Giorni, colonne trovate per intestazione', () => {
   const g = Object.fromEntries(ctx.bootstrap_(0).giorni.map(x => [x.data, x]));
   assert.deepStrictEqual([g['2026-11-30'].minuti, g['2026-11-30'].serie, g['2026-11-30'].volume], [113, 2, 1275]);
@@ -147,6 +157,7 @@ prova('valori come testo (date gg/mm/aaaa, virgole) letti come numeri', () => {
   const x = Object.fromEntries(r.giorni.map(y => [y.data, y]));
   assert.strictEqual(x['2026-11-29'].kcal, 2300); assert.strictEqual(x['2026-11-29'].c, 258.8); assert.strictEqual(x['2026-11-29'].stimato, true);
   assert.deepStrictEqual([x['2026-12-01'].minuti, x['2026-12-01'].volume], [199, 116]);
+  assert.strictEqual(x['2026-11-29'].creatina, 0, 'Nutrition senza colonna Creatina: nessun errore');
 });
 
 prova('fonte senza scheda Giorni o senza una colonna: errore chiaro, Giorni di Turboanalisi intatta', () => {

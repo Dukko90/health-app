@@ -64,6 +64,9 @@ const iso0 = iso(oggi);
     const hero = await page.textContent('.hero b');
     assert.ok(/^\d\.\d{3}$/.test(hero.trim()), 'dispendio reale: ' + hero);
     if (scheme === 'light') ok('riepilogo con dispendio reale ' + hero.trim() + ' kcal');
+    assert.ok((await page.textContent('#summary .hero-sub')).includes('grasso e massa magra'));
+    assert.ok(!(await page.isVisible('#summary .avviso')));
+    if (scheme === 'light') ok('dispendio da grasso e massa magra (4 misure di girovita), nessun avviso con dati sufficienti');
     const comp = (await page.textContent('.hero-txt')).trim();
     const grasso = await page.evaluate(() => [...document.querySelectorAll('.stat')].find(x => x.textContent.includes('Massa grassa stimata')).querySelector('b').textContent);
     assert.ok(comp.length > 3 && /^\d+%$/.test(grasso.trim()), comp + ' ' + grasso);
@@ -204,6 +207,23 @@ const iso0 = iso(oggi);
     // nessuna scrittura verso le fonti, nessun errore in pagina
     assert.deepStrictEqual(errori, []);
     if (scheme === 'light') ok('nessun errore JavaScript');
+    await page.context().close();
+  }
+  // creatina iniziata 10 giorni fa: il dispendio reale è segnato come non ancora affidabile
+  fogli.NUT.sheets.Giorni.data.forEach((r, i) => { if (i && r[0] >= d(iso(giorno(10)))) r[6] = 5; });
+  assert.ok(gs.handle_({ action: 'sync', token: 'segreto' }).ok);
+  for (const scheme of ['light', 'dark']) {
+    const page = await app.pagina(scheme, { shots: Boolean(SHOTS) });
+    await page.goto(app.base);
+    await page.evaluate(([u]) => localStorage.setItem('ta:cfg', JSON.stringify({ url: u, token: 'segreto' })), [SCRIPT_URL]);
+    await page.reload();
+    await page.waitForSelector('#summary .avviso');
+    const testo = await page.textContent('#summary .avviso');
+    assert.ok(/non ancora affidabile/.test(testo) && /Creatina dal \d+ \w{3}/.test(testo), testo);
+    assert.ok((await page.textContent('.hero b')).startsWith('≈'));
+    if (SHOTS) await page.locator('#summary').screenshot({ path: path.join(SHOTS, `riepilogo-avviso-${scheme}.png`) });
+    if (scheme === 'light') ok('creatina iniziata da 10 giorni: avviso "stima non ancora affidabile"');
+    assert.deepStrictEqual(page.errori, []);
     await page.context().close();
   }
   await app.chiudi();

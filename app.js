@@ -4,7 +4,7 @@ import { $, $$, pausa, creaStore, dateStr, parseDate, addDays, esc, toast, conRo
 import { stime, mediaMobile } from './stime.js';
 
 
-const APP_VERSION = '2026-12-11.4';
+const APP_VERSION = '2026-12-11.5';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const store = creaStore('ta:');
@@ -254,9 +254,15 @@ function renderSummary() {
     return;
   }
   const trendCls = s.kgSettimana == null ? '' : s.kgSettimana < 0 ? 'down' : 'up';
+  const metodo = s.metodo === 'composizione'
+    ? 'da quanto mangi e da come cambiano grasso e massa magra (peso e girovita)'
+    : 'da quanto mangi e da come cambia il peso';
+  const avvisi = s.avvisi && s.avvisi.length
+    ? `<div class="avviso"><b>Stima non ancora affidabile</b><ul>${s.avvisi.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`
+    : '';
   const hero = s.reale != null
-    ? `<div class="hero"><b>${fmt(s.reale)}</b><span>kcal al giorno</span></div>
-       <div class="hero-sub">Dispendio reale dei ${s.finestra} giorni ${fino}${conOggi() ? ' (oggi è ancora incompleto)' : ''}, da quanto mangi e da come cambia il peso.</div>`
+    ? `<div class="hero"><b${avvisi ? ' class="incerto"' : ''}>${avvisi ? '≈ ' : ''}${fmt(s.reale)}</b><span>kcal al giorno</span></div>
+       <div class="hero-sub">Dispendio reale dei ${s.finestra} giorni ${fino}${conOggi() ? ' (oggi è ancora incompleto)' : ''}, ${metodo}.</div>${avvisi}`
     : `<div class="empty">Per il dispendio reale servono almeno ${s.pesateMin} pesate nei ${s.finestra} giorni ${fino}: ne hai ${s.pesate || 0}${s.giorniDieta ? '' : ', e nessun giorno di dieta registrato'}.</div><div style="height:12px"></div>`;
   el.innerHTML = `${periodoSeg()}
   <div class="card">

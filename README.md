@@ -13,7 +13,7 @@ Nutrition Panel e la Scheda allenamento tengono ciascuno una scheda **Giorni**, 
 
 | Foglio | Colonne lette |
 |---|---|
-| Nutrition Panel 2.0 → Giorni | Data, Kcal, Proteine, Carboidrati, Lipidi, Stimato |
+| Nutrition Panel 2.0 → Giorni | Data, Kcal, Proteine, Carboidrati, Lipidi, Stimato, Creatina (g) (facoltativa) |
 | Scheda allenamento 2.0 → Giorni | Data, Serie, Volume (kg), Minuti |
 
 Se una scheda o una colonna manca, la sincronizzazione si ferma con un errore chiaro e la scheda Giorni di Turboanalisi resta com'era. La palestra, a sua volta, legge il peso da Turboanalisi (scheda Misure, colonne A e B).
@@ -32,7 +32,10 @@ Ad ogni rilascio incrementa `APP_VERSION` in `app.js` e `VERSION` in `sw.js`.
 
 - **Periodo**: le statistiche e lo storico si fermano a ieri, perché il giorno in corso è incompleto. Il selettore **Con oggi** in cima alle viste Oggi e Storico (la scelta è una sola per entrambe) li fa arrivare subito al giorno in corso (e ricopia Nutrition e palestra); vale fino al cambio giorno, poi torna "Fino a ieri". La Dashboard del foglio resta sempre fino a ieri.
 - **Medie del periodo** (Storico): kcal, proteine, carboidrati e grassi sui giorni con il diario compilato (stimati compresi, contati a parte), passi sui giorni in cui sono stati inseriti.
-- **Dispendio reale**: kcal medie della finestra (28 giorni fino a ieri) meno 7.700 kcal per ogni kg di variazione del peso, presa dalla retta di regressione delle pesate.
+- **Dispendio reale**: kcal medie della finestra (28 giorni fino a ieri) meno l'energia guadagnata o persa dal corpo.
+  - Con la tendenza del girovita (vedi *Composizione corporea*): 7.700 kcal per kg di grasso e **1.000 kcal per kg di massa magra**, che è soprattutto acqua (muscolo, glicogeno e l'acqua trattenuta dalla creatina). Così chi riprende ad allenarsi o comincia la creatina non vede un dispendio troppo basso perché il peso sale d'acqua.
+  - Senza: 7.700 kcal per ogni kg di variazione del peso, presa dalla retta di regressione delle pesate.
+- **Stima non ancora affidabile**: l'app lo segnala sopra il dispendio reale (numero in grigio con ≈) quando le pesate della finestra coprono meno di 3 settimane, oppure quando creatina o allenamenti sono iniziati da meno di 4 settimane (dopo almeno 3 settimane di pausa, o dall'inizio dei dati). La creatina arriva dalla colonna *Creatina (g)* della scheda Giorni di Nutrition ed è copiata nella colonna J della scheda Giorni di Turboanalisi. L'avviso c'è solo nell'app.
 - **Storico, giorno per giorno**: la palestra è contata in serie allenanti (riscaldamento escluso), con sotto i kg sollevati. I kg vengono dalla scheda Giorni della palestra, calcolati come la colonna *Volume*: contano il peso corporeo negli esercizi a corpo libero e il doppio con manubri e monolaterali.
 - **Dispendio da formula**: metabolismo basale (Mifflin-St Jeor) × fattore base, più passi e allenamento coi pesi. L'allenamento si conta a serie allenanti (riscaldamento escluso): 0,1 kcal per kg di peso per serie, cioè circa 9 kcal a serie a 90 kg, pause comprese. La durata non si usa, perché dipende da quanto sono lunghe le pause.
 - **Previsione**: peso di tendenza più la variazione settimanale per il numero di settimane.

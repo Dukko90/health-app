@@ -26,8 +26,10 @@ const TZ = 'Europe/Rome';
 // Misure: A Data, B Peso (kg), C Girovita (cm), D Passi, E Note
 const M = { DATA: 0, PESO: 1, GIRO: 2, PASSI: 3, NOTE: 4 };
 const M_COLS = 5;
-// Giorni: A Data, B Kcal, C Proteine, D Carboidrati, E Lipidi, F Dieta stimata, G Allenamento (min), H Serie, I Volume (kg)
-const G_COLS = 9;
+// Giorni: A Data, B Kcal, C Proteine, D Carboidrati, E Lipidi, F Dieta stimata, G Allenamento (min), H Serie, I Volume (kg),
+// J Creatina (g) (aggiunta a dicembre 2026: se manca la crea sync_)
+const G_COLS = 10;
+const G_CREATINA = 'Creatina (g)';
 
 // Impostazioni: valori in colonna B
 const IMP = {
@@ -40,7 +42,7 @@ const IMP = {
 // con le loro regole già applicate (giorni stimati, riscaldamento, volume, giorno che cambia alle 5).
 // Qui si legge solo quella, cercando le colonne per intestazione.
 const FONTI = {
-  dieta: { riga: IMP.ID_NUTRITION, app: 'Nutrition', colonne: { kcal: 'Kcal', p: 'Proteine', c: 'Carboidrati', l: 'Lipidi', stimato: 'Stimato' } },
+  dieta: { riga: IMP.ID_NUTRITION, app: 'Nutrition', colonne: { kcal: 'Kcal', p: 'Proteine', c: 'Carboidrati', l: 'Lipidi', stimato: 'Stimato', creatina: 'Creatina (g)' }, facoltative: ['creatina'] },
   palestra: { riga: IMP.ID_GYM, app: 'della palestra', colonne: { serie: 'Serie', volume: 'Volume (kg)', minuti: 'Minuti' } },
 };
 
@@ -170,7 +172,7 @@ function rowToGiorno_(r) {
     data: cellDate_(r[0]),
     kcal: num_(r[1]), p: num_(r[2]), c: num_(r[3]), l: num_(r[4]),
     stimato: key_(r[5]) === 'sì' || key_(r[5]) === 'si',
-    minuti: num_(r[6]), serie: num_(r[7]), volume: num_(r[8]),
+    minuti: num_(r[6]), serie: num_(r[7]), volume: num_(r[8]), creatina: num_(r[9]),
   };
 }
 
@@ -239,7 +241,8 @@ function misuraNum_(v, nome, min, max) {
 function giorniRows_() {
   const s = sheet_(SH.GIORNI);
   const last = s.getLastRow();
-  return last > 1 ? s.getRange(2, 1, last - 1, G_COLS).getValues() : [];
+  const nc = Math.min(G_COLS, s.getMaxColumns()); // prima del primo sync la colonna J può mancare
+  return last > 1 ? s.getRange(2, 1, last - 1, nc).getValues().map(r => r.concat(Array(G_COLS - nc).fill(''))) : [];
 }
 
 /**
@@ -251,9 +254,11 @@ function sync_() {
   const palestra = leggiPalestra_();
   const giorni = unisci_(dieta, palestra);
   const s = sheet_(SH.GIORNI);
+  if (s.getMaxColumns() < G_COLS) s.insertColumnsAfter(s.getMaxColumns(), G_COLS - s.getMaxColumns());
+  if (s.getRange(1, G_COLS).getValue() !== G_CREATINA) s.getRange(1, G_COLS).setValue(G_CREATINA);
   const vecchie = Math.max(s.getLastRow() - 1, 0);
   const righe = giorni.map(g => [parseDate_(g.data), round1_(g.kcal), round1_(g.p), round1_(g.c), round1_(g.l),
-    g.stimato ? 'sì' : '', g.minuti || '', g.serie || '', g.volume || '']);
+    g.stimato ? 'sì' : '', g.minuti || '', g.serie || '', g.volume || '', g.creatina || '']);
   if (righe.length > s.getMaxRows() - 1) s.insertRowsAfter(s.getMaxRows(), righe.length - (s.getMaxRows() - 1));
   if (righe.length) s.getRange(2, 1, righe.length, G_COLS).setValues(righe);
   if (vecchie > righe.length) s.getRange(righe.length + 2, 1, vecchie - righe.length, G_COLS).clearContent();
@@ -269,7 +274,7 @@ function unisci_(dieta, palestra) {
     const d = dieta[k] || {};
     const g = palestra[k] || {};
     return {
-      data: k, kcal: d.kcal || 0, p: d.p || 0, c: d.c || 0, l: d.l || 0, stimato: Boolean(d.stimato),
+      data: k, kcal: d.kcal || 0, p: d.p || 0, c: d.c || 0, l: d.l || 0, stimato: Boolean(d.stimato), creatina: d.creatina || 0,
       minuti: g.minuti || 0, serie: g.serie || 0, volume: g.volume || 0,
     };
   });
@@ -300,6 +305,7 @@ function giorniFonte_(f) {
   const idx = {};
   Object.keys(f.colonne).forEach(c => {
     idx[c] = head.indexOf(key_(f.colonne[c]));
+    if (idx[c] < 0 && (f.facoltative || []).indexOf(c) >= 0) { delete idx[c]; return; }
     if (idx[c] < 0) throw new Error('Nella scheda Giorni di ' + ss.getName() + ' manca la colonna ' + f.colonne[c]);
   });
   const out = {};
@@ -313,12 +319,12 @@ function giorniFonte_(f) {
   return out;
 }
 
-/** Nutrition Panel: { 'yyyy-MM-dd': { kcal, p, c, l, stimato } }. */
+/** Nutrition Panel: { 'yyyy-MM-dd': { kcal, p, c, l, stimato, creatina } } (creatina in grammi, 0 se la colonna manca). */
 function leggiDieta_() {
   const g = giorniFonte_(FONTI.dieta);
   Object.keys(g).forEach(k => {
     const x = g[k];
-    g[k] = { kcal: num_(x.kcal), p: num_(x.p), c: num_(x.c), l: num_(x.l), stimato: key_(x.stimato) === 'si' || key_(x.stimato) === 'sì' };
+    g[k] = { kcal: num_(x.kcal), p: num_(x.p), c: num_(x.c), l: num_(x.l), stimato: key_(x.stimato) === 'si' || key_(x.stimato) === 'sì', creatina: round1_(num_(x.creatina)) };
   });
   return g;
 }

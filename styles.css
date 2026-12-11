@@ -110,6 +110,11 @@ main > section { max-width: 560px; margin: 0 auto; padding: 12px 12px 96px; }
 .hero b.hero-txt { font-size: 24px; }
 .hero span { color: var(--muted); font-size: 14px; }
 .hero-sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+.hero b.incerto { color: var(--muted); }
+.avviso { background: var(--badge-bg); color: var(--badge-fg); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+.avviso b { display: block; margin-bottom: 4px; }
+.avviso ul { margin: 0; padding-left: 18px; }
+.avviso li + li { margin-top: 4px; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .stats.tre { grid-template-columns: repeat(3, 1fr); }
 .stats.tre .stat { padding: 10px; }

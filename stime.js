@@ -6,6 +6,16 @@ const DAY = 86400000;
 // Il girovita si misura con circa 1 cm di errore, quindi le variazioni piccole sono rumore.
 export const SOGLIA_KG = 0.1;   // kg di grasso o di massa magra a settimana
 export const SPAN_GIRO = 14;    // giorni minimi tra la prima e l'ultima misura di girovita
+// Energia di un kg di tessuto: il grasso vale kcalKg (Impostazioni, 7.700); la massa magra è soprattutto acqua
+// (muscolo, glicogeno e l'acqua trattenuta dalla creatina), quindi vale molto meno.
+export const KCAL_MAGRA = 1000;
+// Affidabilità del dispendio reale: sotto queste soglie l'app avvisa che la stima non è ancora affidabile.
+export const SPAN_PESO = 21;     // giorni minimi coperti dalle pesate nella finestra
+export const ADATTAMENTO = 28;   // giorni dopo l'inizio di creatina o allenamenti in cui acqua e glicogeno salgono
+export const PAUSA = 21;         // giorni senza creatina o allenamenti dopo cui si considera una ripresa
+
+const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+function giornoBreve(s) { const [, m, d] = s.split('-').map(Number); return `${d} ${MESI[m - 1]}`; }
 
 function dayNum(s) { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / DAY); }
 function mean(a) { return a.length ? a.reduce((t, x) => t + x, 0) / a.length : null; }
@@ -24,7 +34,7 @@ export function regression(xs, ys) {
 
 /**
  * Stime alla data `fino` (yyyy-MM-dd; vuota = ultimo giorno con dati, come la Dashboard).
- * misure: [{ data, peso, girovita, passi }], giorni: [{ data, kcal, minuti, serie }], imp: impostazioni dal foglio.
+ * misure: [{ data, peso, girovita, passi }], giorni: [{ data, kcal, minuti, serie, creatina }], imp: impostazioni dal foglio.
  * La finestra comprende i giorni con data > fino - finestra (come ">"&(B2-B3) nel foglio).
  */
 export function stime(misure, giorni, imp, fino = '') {
@@ -60,7 +70,6 @@ export function stime(misure, giorni, imp, fino = '') {
   out.serieMedie = g.reduce((t, x) => t + (x.serie || 0), 0) / finestra;
 
   const kcalKg = imp.kcalKg || 7700;
-  out.reale = out.kcalMedie != null && out.kgSettimana != null ? out.kcalMedie - out.kgSettimana / 7 * kcalKg : null;
 
   const anno = Number(ultimo.slice(0, 4));
   out.basale = imp.sesso && imp.annoNascita && imp.altezza && out.pesoCalcoli != null
@@ -70,8 +79,6 @@ export function stime(misure, giorni, imp, fino = '') {
     ? out.basale * (imp.fattore || 1.15) + (out.passiMedi || 0) * (imp.kcalPasso || 0.0005) * out.pesoCalcoli
       + (imp.kcalSerie || 0.1) * out.pesoCalcoli * out.serieMedie
     : null;
-  out.differenza = out.reale != null && out.formula != null ? out.reale - out.formula : null;
-  out.bilancio = out.reale != null ? out.kcalMedie - out.reale : null;
   out.peso4 = out.trend != null ? out.trend + out.kgSettimana * 4 : null;
   out.peso8 = out.trend != null ? out.trend + out.kgSettimana * 8 : null;
 
@@ -96,7 +103,50 @@ export function stime(misure, giorni, imp, fino = '') {
     ? out.kgSettimana * out.grassoPerc / 100 + out.pesoCalcoli * 20 * imp.altezza / giro ** 2 / 100 * out.cmSettimana : null;
   out.magraSettimana = out.grassoSettimana != null ? out.kgSettimana - out.grassoSettimana : null;
   out.composizione = statoComposizione(out.grassoSettimana, out.magraSettimana);
+
+  // Dispendio reale: kcal mangiate meno l'energia di quello che il corpo ha guadagnato o perso.
+  // Con il girovita si separano grasso (kcalKg) e massa magra (KCAL_MAGRA): così l'acqua di creatina
+  // e glicogeno non si scambia per grasso. Senza, tutto il peso vale kcalKg (come la Dashboard).
+  out.metodo = null; out.reale = null;
+  if (out.kcalMedie != null && out.kgSettimana != null) {
+    out.metodo = out.grassoSettimana != null ? 'composizione' : 'peso';
+    const kcalSett = out.metodo === 'composizione'
+      ? out.grassoSettimana * kcalKg + out.magraSettimana * KCAL_MAGRA
+      : out.kgSettimana * kcalKg;
+    out.reale = out.kcalMedie - kcalSett / 7;
+  }
+  out.differenza = out.reale != null && out.formula != null ? out.reale - out.formula : null;
+  out.bilancio = out.reale != null ? out.kcalMedie - out.reale : null;
+  out.avvisi = avvisi(out, pesate, giorni.filter(x => x.data <= ultimo), fine);
   return out;
+}
+
+/** Inizio dell'ultimo periodo con `campo` > 0 (dopo almeno PAUSA giorni senza, o dall'inizio dei dati), oppure null. */
+function ultimoInizio(giorni, campo) {
+  const si = giorni.filter(x => (x[campo] || 0) > 0).map(x => x.data).sort();
+  let inizio = null, prima = null;
+  si.forEach(d => { if (prima == null || dayNum(d) - dayNum(prima) > PAUSA) inizio = d; prima = d; });
+  return inizio;
+}
+
+/** Perché il dispendio reale non è ancora affidabile (lista vuota = affidabile). */
+function avvisi(out, pesate, giorni, fine) {
+  const a = [];
+  if (out.reale == null) return a;
+  const span = pesate.length ? dayNum(pesate[pesate.length - 1].data) - dayNum(pesate[0].data) + 1 : 0;
+  if (span < SPAN_PESO) {
+    a.push(`Le pesate coprono solo ${span} giorni: il peso oscilla di circa un chilo da un giorno all'altro, servono almeno ${SPAN_PESO / 7} settimane.`);
+  }
+  const acqua = out.metodo === 'peso' ? ', che dal solo peso sembrano grasso' : '';
+  const cre = ultimoInizio(giorni, 'creatina');
+  if (cre && fine - dayNum(cre) < ADATTAMENTO) {
+    a.push(`Creatina dal ${giornoBreve(cre)}: nelle prime ${ADATTAMENTO / 7} settimane i muscoli trattengono 1–2 kg d'acqua${acqua}.`);
+  }
+  const all = ultimoInizio(giorni, 'serie');
+  if (all && fine - dayNum(all) < ADATTAMENTO) {
+    a.push(`Allenamenti dal ${giornoBreve(all)}: nelle prime ${ADATTAMENTO / 7} settimane i muscoli si riempiono di glicogeno e acqua${acqua}.`);
+  }
+  return a;
 }
 
 /** Etichetta da variazione settimanale di grasso e massa magra (kg). Stessa regola della Dashboard. */
