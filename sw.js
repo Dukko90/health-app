@@ -1,6 +1,6 @@
 // Service worker: tiene in cache i file dell'app per l'uso offline.
 // Le chiamate allo script Google non passano di qui (altra origine).
-const VERSION = 'ta-v11';
+const VERSION = 'ta-v12';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'stime.js', 'manifest.webmanifest', 'icons/icon-192-v2.png', 'icons/icon-512-v2.png'];
 
 self.addEventListener('install', e => {

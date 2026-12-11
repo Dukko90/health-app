@@ -5,7 +5,7 @@ import { stime, mediaMobile } from './stime.js';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const APP_VERSION = '2026-12-11.2';
+const APP_VERSION = '2026-12-11.3';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const NS = 'ta:';
@@ -122,6 +122,29 @@ function applicaMisura(date, fields) {
 /* ------------------------------------------------------------------ */
 /* API e coda                                                          */
 /* ------------------------------------------------------------------ */
+
+const pausa = ms => new Promise(r => { setTimeout(r, ms); });
+/** Aspetta che finiscano la lettura dal foglio e l'invio della coda già in corso. */
+async function attendi() { while (state.loading || state.syncing) await pausa(150); }
+
+/**
+ * Pulsante che fa partire un aggiornamento: finché dura mostra una rotella e il testo "testo".
+ * Resta così almeno mezzo secondo, perché si veda anche quando la risposta è immediata; altri tocchi non fanno nulla.
+ */
+async function conRotella(btn, testo, fn) {
+  if (btn.classList.contains('busy')) return;
+  const prima = btn.textContent;
+  btn.classList.add('busy');
+  btn.setAttribute('aria-busy', 'true');
+  btn.textContent = testo;
+  try {
+    await Promise.all([fn(), pausa(500)]);
+  } finally {
+    btn.classList.remove('busy');
+    btn.removeAttribute('aria-busy');
+    btn.textContent = prima;
+  }
+}
 
 function configured() { return Boolean(state.cfg.url && state.cfg.token); }
 
@@ -587,7 +610,32 @@ function drawChart(box) {
 /* Vista Impostazioni                                                  */
 /* ------------------------------------------------------------------ */
 
+/*
+ * Collegamento (URL e token): una volta collegati il riquadro resta nascosto, così non si tocca per errore.
+ * Lo apre "Modifica collegamento", in fondo alle Impostazioni; se l'app non è collegata è in cima, già aperto.
+ */
+let cfgAperto = false;
+function drawCfg() {
+  const card = $('#cfgCard'), btn = $('#cfgOpen'), ok = configured();
+  if (!cfgAperto) {
+    if (!ok && card.previousElementSibling) $('#view-settings').prepend(card);
+    if (ok && btn.nextElementSibling !== card) btn.after(card);
+  }
+  card.hidden = ok && !cfgAperto;
+  btn.hidden = !ok;
+  btn.textContent = cfgAperto ? 'Chiudi senza salvare' : '✎ Modifica collegamento';
+}
+function toggleCfg() {
+  cfgAperto = !cfgAperto;
+  $('#cfgUrl').value = state.cfg.url;
+  $('#cfgToken').value = state.cfg.token;
+  $('#cfgStatus').textContent = '';
+  drawCfg();
+  if (cfgAperto) $('#cfgCard').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 function renderSettings() {
+  drawCfg();
   $('#cfgUrl').value = state.cfg.url;
   $('#cfgToken').value = state.cfg.token;
   const i = imp();
@@ -611,6 +659,7 @@ function renderSettings() {
 
 function switchView(v) {
   state.view = v;
+  cfgAperto = false;
   $$('.view').forEach(s => { s.hidden = s.id !== 'view-' + v; });
   $$('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $('#tip').hidden = true;
@@ -635,10 +684,18 @@ function bind() {
     state.conOggi = oggi ? todayStr() : '';
     store.set('conOggi', state.conOggi);
     render();
-    if (oggi) { flush(); loadData({ sync: true, showToast: true }); }
+    if (oggi) {
+      // rotella su "Con oggi" finché arrivano i dati (classe sulla radice: i pulsanti si ridisegnano)
+      document.documentElement.classList.add('agg-oggi');
+      flush();
+      Promise.all([attendi().then(() => loadData({ sync: true, showToast: true })), pausa(500)])
+        .finally(() => document.documentElement.classList.remove('agg-oggi'));
+    }
   });
   $$('#rangeSeg button').forEach(b => { b.onclick = () => { state.range = Number(b.dataset.r); store.set('range', state.range); renderHistory(); }; });
-  $('#cfgSave').onclick = async () => {
+  $('#cfgOpen').onclick = toggleCfg;
+  $('#cfgSave').onclick = e => conRotella(e.currentTarget, 'Collego…', async () => {
+    cfgAperto = true; // resta in vista finché il collegamento non riesce
     state.cfg = { url: $('#cfgUrl').value.trim(), token: $('#cfgToken').value.trim() };
     store.set('cfg', state.cfg);
     $('#cfgStatus').textContent = 'Provo il collegamento…';
@@ -647,11 +704,18 @@ function bind() {
       $('#cfgStatus').textContent = `Collegato a "${data.sheet}".`;
       flush();
       await loadData({ sync: true, showToast: true });
+      cfgAperto = false;
+      drawCfg();
     } catch (err) {
       $('#cfgStatus').textContent = 'Errore: ' + err.message;
     }
-  };
-  $('#syncNow').onclick = () => { flush(); loadData({ sync: true, showToast: true }); };
+  });
+  $('#syncNow').onclick = e => conRotella(e.currentTarget, 'Aggiorno…', async () => {
+    if (!configured()) { toast('Prima collega lo script'); return; }
+    await flush();
+    await attendi();
+    await loadData({ sync: true, showToast: true });
+  });
   window.addEventListener('online', () => { updateSyncDot(); flush(); });
   window.addEventListener('offline', updateSyncDot);
   window.addEventListener('resize', () => { if (state.view === 'history') renderHistory(); });

@@ -44,7 +44,7 @@
 
     <!-- IMPOSTAZIONI -->
     <section class="view" id="view-settings" hidden>
-      <div class="card">
+      <div class="card" id="cfgCard">
         <h2>Collegamento</h2>
         <label class="field">URL dello script
           <input id="cfgUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
@@ -65,6 +65,7 @@
         <p class="muted" id="queueInfo"></p>
         <button class="btn ghost" id="syncNow" type="button">Aggiorna da Nutrition e palestra</button>
       </div>
+      <button class="cfg-open" id="cfgOpen" type="button" hidden>✎ Modifica collegamento</button>
       <p class="muted center small">Turboanalisi · versione <span id="appVersion"></span> · i dati restano nel tuo Google Sheet</p>
     </section>
   </main>
