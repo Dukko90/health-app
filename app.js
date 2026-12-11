@@ -1,19 +1,13 @@
 // Turboanalisi - PWA collegata al foglio Google tramite Apps Script.
 // Nessuna dipendenza: lo stato vive in localStorage e nel foglio.
+import { $, $$, pausa, creaStore, dateStr, parseDate, addDays, esc, toast, conRotella, setupKeyboard } from './comune.js';
 import { stime, mediaMobile } from './stime.js';
 
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const APP_VERSION = '2026-12-11.3';
+const APP_VERSION = '2026-12-11.4';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
-const NS = 'ta:';
-
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch { /* quota o modalità privata */ } },
-};
+const store = creaStore('ta:');
 
 // Le tre misure: passo dei pulsanti − / + e limiti come nello script
 const CAMPI = [
@@ -37,10 +31,6 @@ const state = {
 /* Utilità                                                             */
 /* ------------------------------------------------------------------ */
 
-function pad(n) { return String(n).padStart(2, '0'); }
-function dateStr(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
-function parseDate(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
-function addDays(s, n) { const d = parseDate(s); d.setDate(d.getDate() + n); return dateStr(d); }
 function imp() { return (state.data && state.data.impostazioni) || {}; }
 /** Giorno in corso: prima dell'ora di cambio giorno (di solito le 5) vale ancora il giorno prima. */
 function todayStr() {
@@ -68,7 +58,6 @@ function fmt(n, dec = 0) {
 }
 function fmtIn(n, dec) { return n == null ? '' : Number(n).toLocaleString('it-IT', { maximumFractionDigits: dec, useGrouping: false }); }
 function signed(n, dec = 0) { return n == null ? '–' : (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), dec); }
-function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function prettyDay(s) {
   const t = todayStr();
   if (s === t) return 'Oggi';
@@ -78,25 +67,6 @@ function prettyDay(s) {
 }
 function shortDay(s) { return parseDate(s).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }); }
 
-let toastTimer, toastFade;
-function hideToast() {
-  const t = $('#toast');
-  clearTimeout(toastTimer);
-  if (t.hidden) return;
-  t.classList.add('out');
-  clearTimeout(toastFade);
-  toastFade = setTimeout(() => { t.hidden = true; t.classList.remove('out'); }, 250);
-}
-function toast(msg, action) {
-  const t = $('#toast');
-  clearTimeout(toastFade);
-  t.classList.remove('out');
-  t.innerHTML = esc(msg) + (action ? ` <button type="button">${esc(action.label)}</button>` : '');
-  t.hidden = false;
-  if (action) $('button', t).onclick = () => { hideToast(); action.fn(); };
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, action ? 5000 : 2800);
-}
 
 /* ------------------------------------------------------------------ */
 /* Dati locali                                                         */
@@ -123,28 +93,8 @@ function applicaMisura(date, fields) {
 /* API e coda                                                          */
 /* ------------------------------------------------------------------ */
 
-const pausa = ms => new Promise(r => { setTimeout(r, ms); });
 /** Aspetta che finiscano la lettura dal foglio e l'invio della coda già in corso. */
 async function attendi() { while (state.loading || state.syncing) await pausa(150); }
-
-/**
- * Pulsante che fa partire un aggiornamento: finché dura mostra una rotella e il testo "testo".
- * Resta così almeno mezzo secondo, perché si veda anche quando la risposta è immediata; altri tocchi non fanno nulla.
- */
-async function conRotella(btn, testo, fn) {
-  if (btn.classList.contains('busy')) return;
-  const prima = btn.textContent;
-  btn.classList.add('busy');
-  btn.setAttribute('aria-busy', 'true');
-  btn.textContent = testo;
-  try {
-    await Promise.all([fn(), pausa(500)]);
-  } finally {
-    btn.classList.remove('busy');
-    btn.removeAttribute('aria-busy');
-    btn.textContent = prima;
-  }
-}
 
 function configured() { return Boolean(state.cfg.url && state.cfg.token); }
 
@@ -724,22 +674,6 @@ function bind() {
     flush();
     if (!editing()) render();
     refresh();
-  });
-}
-
-/* Tastiera sovrapposta su Chrome Android (API VirtualKeyboard): niente lampo né salti del layout */
-function setupKeyboard() {
-  const vk = navigator.virtualKeyboard;
-  if (!vk) return;
-  try { vk.overlaysContent = true; } catch { return; }
-  document.documentElement.classList.add('vk');
-  const sync = () => document.documentElement.style.setProperty('--kb', (vk.boundingRect ? vk.boundingRect.height : 0) + 'px');
-  vk.addEventListener('geometrychange', sync);
-  sync();
-  document.addEventListener('focusin', e => {
-    const el = e.target;
-    if (!el.matches || !el.matches('input')) return;
-    setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350);
   });
 }
 

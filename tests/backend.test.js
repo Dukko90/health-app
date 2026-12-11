@@ -17,38 +17,23 @@ function turbo() {
   });
 }
 
+/** Le schede Giorni di Nutrition e della palestra, come le scrivono i loro script (colonne in un ordine qualsiasi). */
 function fonti() {
-  const nutImp = [];
-  for (let i = 0; i < 3; i++) nutImp.push([]);
-  const r = []; r[13] = d('2026-11-28'); r[14] = 'no'; nutImp.push(r); // 28/11 segnato a mano: non stimato
   const nut = new SS('Nutrition', {
-    Diario: new Sheet('Diario', [
-      ['Data'],
-      [d('2026-11-28'), '', 'Pasto 1', 'Riso', 80, 'g', 280, 5.5, 61.6, 1],
-      [d('2026-11-28'), '', 'Pasto 1', 'Stima pasto fuori', 1, 'porz', 800, 30, 80, 35],
-      [d('2026-11-29'), '', 'Pasto 1', 'Stima pasto fuori', 1, 'porz', 800, 30, 80, 35],
-      [d('2026-11-29'), '', 'Stabili', 'Creatina', 5, 'g', 0, 0, 0, 0],
-      ['', '', '', '', '', '', '', '', '', ''],
+    Giorni: new Sheet('Giorni', [
+      ['Data', 'Kcal', 'Proteine', 'Carboidrati', 'Lipidi', 'Stimato', 'Creatina (g)', 'Voci'],
+      [d('2026-10-31'), 341, 12, 72, 1.2, '', 0, 1],
+      [d('2026-11-28'), 1080, 35.5, 141.6, 36, '', 0, 2],
+      [d('2026-11-29'), 800, 30, 80, 35, 'sì', 5, 2],
     ]),
-    Archivio: new Sheet('Archivio', [['Data'], [d('2026-10-31'), '', 'Pasto 1', 'Pasta', 100, 'g', 341, 12, 72, 1.2]]),
-    Alimenti: new Sheet('Alimenti', [['Alimento'], ['Stima pasto fuori', 1, 'porz', 800, 30, 80, 35, 0, 0, 'Stime'], ['Riso', 100, 'g', 350, 7, 77, 0.6, 0, 0, 'Cereali']]),
-    Impostazioni: new Sheet('Impostazioni', nutImp),
   });
   const gym = new SS('Gym', {
-    Sessioni: new Sheet('Sessioni', [
-      ['ID'],
-      ['s1', d('2026-11-30'), 'A', 'Pull 1', t('11:21'), t('13:14')],
-      ['s2', d('2026-12-01'), 'A', 'Push 1', t('09:50'), ''], // senza fine: si usa l'ultima serie
+    Giorni: new Sheet('Giorni', [
+      ['Data', 'Allenamenti', 'Minuti', 'Serie', 'Volume (kg)'],
+      [d('2026-10-15'), 1, 60, 2, 1000],
+      [d('2026-11-30'), 1, 113, 2, 1275.2],
+      [d('2026-12-01'), 1, 50, 2, 960],
     ]),
-    Log: new Sheet('Log', [
-      ['Data'],
-      [d('2026-11-30'), t('11:21'), 's1', 'Pull 1', 'Trazioni', 1, 0, 12, 'normale'],
-      [d('2026-11-30'), t('11:31'), 's1', 'Pull 1', 'Flye', 1, 20, 10, 'normale'],
-      [d('2026-11-30'), t('11:35'), 's1', 'Pull 1', 'Flye', 0, 10, 10, 'riscaldamento'],
-      [d('2026-12-01'), t('09:55'), 's2', 'Push 1', 'Panca', 1, 60, 8, 'normale'],
-      [d('2026-12-01'), t('10:40'), 's2', 'Push 1', 'Panca', 2, 60, 8, 'drop'],
-    ]),
-    Archivio: new Sheet('Archivio', [['Data'], [d('2026-10-15'), t('18:00'), 's0', 'Leg', 'Squat', 1, 100, 5, 'normale'], [d('2026-10-15'), t('19:00'), 's0', 'Leg', 'Squat', 2, 100, 5, 'normale']]),
   });
   return { NUT: nut, GYM: gym };
 }
@@ -108,43 +93,32 @@ prova('data non valida rifiutata', () => {
   assert.strictEqual(call({ action: 'setMisura', date: '31/12', peso: 80 }).ok, false);
 });
 
-prova('sync: dieta da Diario + Archivio, giorni stimati automatici e a mano', () => {
+prova('sync: dieta dalla scheda Giorni di Nutrition, giorni stimati compresi', () => {
   const r = call({ action: 'sync' });
   assert.ok(r.ok, r.error);
   const g = Object.fromEntries(r.giorni.map(x => [x.data, x]));
   assert.strictEqual(g['2026-10-31'].kcal, 341);
   assert.strictEqual(g['2026-11-28'].kcal, 1080);
-  assert.strictEqual(g['2026-11-28'].stimato, false, 'segnato "no" a mano vince');
-  assert.strictEqual(g['2026-11-29'].stimato, true, 'voce di categoria Stime');
-  assert.strictEqual(g['2026-11-29'].kcal, 800);
+  assert.strictEqual(g['2026-11-28'].stimato, false);
+  assert.strictEqual(g['2026-11-29'].stimato, true);
 });
 
-prova('sync: volume dalla colonna del foglio palestra (corpo libero, manubri), altrimenti carico x rip', () => {
-  const g = Object.assign({ turbo: turbo() }, fonti());
-  const riga = (n, carico, rip, tipo, vol) => [d('2026-12-02'), t('10:00'), 'sv', 'Pull', n, 1, carico, rip, tipo, '', '', 'x', 1, '', '', '', vol];
-  g.GYM.sheets.Log.data = [['Data', 'Ora', 'Sessione', 'Giorno', 'Esercizio', 'Serie n°', 'Carico (kg)', 'Rip', 'Tipo', 'Cedimento', 'Note', 'ID', 'Ordine', 'Monolaterale', 'Peso corporeo (kg)', 'e1RM (kg)', 'Volume (kg)'],
-    riga('Trazioni', 0, 12, 'normale', 1075.2), riga('Flye', 20, 10, 'normale', 400), riga('Flye', 10, 10, 'riscaldamento', 200), riga('Panca', 80, 6, 'normale', '')];
-  const c = contesto(g);
-  c.sync_();
-  const x = c.leggiPalestra_()['2026-12-02'];
-  assert.deepStrictEqual([x.serie, x.volume], [3, 1955]);
-});
-prova('sync: palestra senza riscaldamento, durata da Sessioni o dalle serie', () => {
+prova('sync: palestra dalla scheda Giorni, colonne trovate per intestazione', () => {
   const g = Object.fromEntries(ctx.bootstrap_(0).giorni.map(x => [x.data, x]));
-  assert.deepStrictEqual([g['2026-11-30'].minuti, g['2026-11-30'].serie, g['2026-11-30'].volume], [113, 2, 200]);
-  assert.deepStrictEqual([g['2026-12-01'].minuti, g['2026-12-01'].serie, g['2026-12-01'].volume], [50, 2, 960]);
-  assert.deepStrictEqual([g['2026-10-15'].minuti, g['2026-10-15'].serie, g['2026-10-15'].volume], [60, 2, 1000], 'sessione archiviata');
+  assert.deepStrictEqual([g['2026-11-30'].minuti, g['2026-11-30'].serie, g['2026-11-30'].volume], [113, 2, 1275]);
+  assert.deepStrictEqual([g['2026-10-15'].minuti, g['2026-10-15'].serie, g['2026-10-15'].volume], [60, 2, 1000]);
+  assert.strictEqual(g['2026-11-29'].serie, 0, 'giorno con sola dieta');
 });
 
-prova('sync: Giorni ordinati, scheda allargata se serve, ultima sincronizzazione scritta', () => {
+prova('sync: Giorni ordinati, ultima sincronizzazione scritta', () => {
   const date = ctx.bootstrap_(0).giorni.map(x => x.data);
   assert.deepStrictEqual(date, date.slice().sort());
   assert.ok(f.turbo.sheets.Impostazioni.data[19][1] instanceof Date);
 });
 
 prova('sync ripetuto con meno giorni non lascia righe vecchie', () => {
-  f.NUT.sheets.Archivio.data = [['Data']];
-  f.GYM.sheets.Archivio.data = [['Data']];
+  f.NUT.sheets.Giorni.data.splice(1, 1);
+  f.GYM.sheets.Giorni.data.splice(1, 1);
   const r = call({ action: 'sync' });
   assert.ok(!r.giorni.some(x => x.data < '2026-11-01'));
   assert.strictEqual(f.turbo.sheets.Giorni.getLastRow() - 1, r.giorni.length);
@@ -165,17 +139,26 @@ prova('bootstrap: impostazioni lette e limite di giorni', () => {
   assert.ok(b.misure.every(m => m.data >= '2026-11-29' || b.oggi > '2026-12-05'));
 });
 
-prova('valori come testo (date gg/mm/aaaa, virgole, orari "HH:mm") letti come numeri', () => {
+prova('valori come testo (date gg/mm/aaaa, virgole) letti come numeri', () => {
   const g = fonti();
-  g.NUT.sheets.Diario.data = [['Data'], ['29/11/2026', '', 'Colazione', 'Cenone', '2300', 'kcal', '2300,0', '86,3', '258,8', '102,2']];
-  g.GYM.sheets.Sessioni.data = [['ID'], ['s9', '01/12/2026', 'A', 'Push 1', '09:50', '13:09']];
-  g.GYM.sheets.Log.data = [['Data'], ['01/12/2026', '10:57', 's9', 'Push 1', 'Cable', '1', '8,9', '13', 'normale']];
-  g.GYM.sheets.Archivio.data = [['Data']]; g.NUT.sheets.Archivio.data = [['Data']];
-  const f3 = Object.assign({ turbo: turbo() }, g);
-  const r = contesto(f3).handle_({ token: 'segreto', action: 'sync' });
+  g.NUT.sheets.Giorni.data = [['Data', 'Kcal', 'Proteine', 'Carboidrati', 'Lipidi', 'Stimato'], ['29/11/2026', '2300,0', '86,3', '258,8', '102,2', 'SI']];
+  g.GYM.sheets.Giorni.data = [['Data', 'Serie', 'Volume (kg)', 'Minuti'], ['01/12/2026', '1', '115,7', '199']];
+  const r = contesto(Object.assign({ turbo: turbo() }, g)).handle_({ token: 'segreto', action: 'sync' });
   const x = Object.fromEntries(r.giorni.map(y => [y.data, y]));
-  assert.strictEqual(x['2026-11-29'].kcal, 2300); assert.strictEqual(x['2026-11-29'].c, 258.8);
+  assert.strictEqual(x['2026-11-29'].kcal, 2300); assert.strictEqual(x['2026-11-29'].c, 258.8); assert.strictEqual(x['2026-11-29'].stimato, true);
   assert.deepStrictEqual([x['2026-12-01'].minuti, x['2026-12-01'].volume], [199, 116]);
+});
+
+prova('fonte senza scheda Giorni o senza una colonna: errore chiaro, Giorni di Turboanalisi intatta', () => {
+  const g = fonti();
+  delete g.GYM.sheets.Giorni;
+  const f4 = Object.assign({ turbo: turbo() }, g);
+  const r = contesto(f4).handle_({ token: 'segreto', action: 'sync' });
+  assert.strictEqual(r.ok, false); assert.ok(/manca la scheda Giorni/.test(r.error), r.error);
+  const g2 = fonti();
+  g2.NUT.sheets.Giorni.data[0][1] = 'Calorie';
+  const r2 = contesto(Object.assign({ turbo: turbo() }, g2)).handle_({ token: 'segreto', action: 'sync' });
+  assert.ok(/manca la colonna Kcal/.test(r2.error), r2.error);
 });
 
 prova('ID della fonte mancante: errore chiaro', () => {

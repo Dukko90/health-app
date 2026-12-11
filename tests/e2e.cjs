@@ -1,83 +1,48 @@
 // Prova end-to-end: l'app vera in Chromium, collegata al vero Code.gs che gira su fogli simulati.
 // node tests/e2e.cjs [cartella-screenshot]
-const http = require('http');
-const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
-const { chromium } = require('playwright');
-const { Sheet, SS, contesto, d, t } = require('./fake-sheets');
+const { Sheet, SS, contesto, d } = require('./fake-sheets');
+const { avvia, contatore, SCRIPT_URL } = require('./e2e-base.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const SHOTS = process.argv[2] || '';
-const SCRIPT_URL = 'https://script.google.com/macros/s/finto/exec';
 
 /* ---------- dati simulati: 6 settimane fino a ieri ---------- */
 function iso(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
 const oggi = new Date(); if (oggi.getHours() < 5) oggi.setDate(oggi.getDate() - 1);
 const giorno = k => { const x = new Date(oggi); x.setDate(x.getDate() - k); return x; };
 const misure = [['Data', 'Peso (kg)', 'Girovita (cm)', 'Passi', 'Note']];
-const diario = [['Data']];
-const sessioni = [['ID']];
-const log = [['Data']];
+// le schede Giorni di Nutrition e della palestra, come le scrivono i loro script
+const dieta = [['Data', 'Kcal', 'Proteine', 'Carboidrati', 'Lipidi', 'Stimato', 'Creatina (g)', 'Voci']];
+const palestra = [['Data', 'Allenamenti', 'Serie', 'Volume (kg)', 'Minuti']];
 for (let k = 42; k >= 1; k--) {
   const dt = giorno(k);
   const peso = 82 - (42 - k) * 0.045 + Math.sin(k * 1.7) * 0.35; // cala circa 0,3 kg a settimana con oscillazioni
   if (k % 7 !== 3) misure.push([d(iso(dt)), Math.round(peso * 10) / 10, k % 7 === 0 ? 92 - (42 - k) * 0.05 : '', 7000 + (k * 997) % 5000, '']);
-  diario.push([d(iso(dt)), '', 'Pasto 1', 'Pasta', 100, 'g', 1500 + (k * 37) % 400, 60, 200, 40]);
-  diario.push([d(iso(dt)), '', 'Pasto 2', k % 9 === 0 ? 'Stima cena' : 'Pollo', 1, 'porz', 700, 50, 30, 25]);
-  if (k % 2 === 0) {
-    sessioni.push(['s' + k, d(iso(dt)), 'A', 'Push', t('18:00'), t('19:15')]);
-    for (let n = 1; n <= 12; n++) log.push([d(iso(dt)), t('18:' + String(n * 4).padStart(2, '0')), 's' + k, 'Push', 'Panca', n, 60, 8, n === 1 ? 'riscaldamento' : 'normale']);
-  }
+  dieta.push([d(iso(dt)), 1500 + (k * 37) % 400 + 700, 110, 230, 65, k % 9 === 0 ? 'sì' : '', 0, 2]);
+  if (k % 2 === 0) palestra.push([d(iso(dt)), 1, 11, 11 * 60 * 8, 75]); // 12 serie, una di riscaldamento
 }
 const imp = [];
 for (let i = 0; i < 20; i++) imp[i] = [];
 Object.assign(imp, { 3: ['Sesso', 'M'], 4: ['Anno', 1998], 5: ['Altezza', 178], 8: ['F', 28], 9: ['P', 7], 10: ['K', 7700], 11: ['F', 1.15], 12: ['P', 0.0005], 13: ['M', 5], 14: ['C', 5], 15: ['G', 4], 17: ['N', 'NUT'], 18: ['G', 'GYM'], 19: ['S', ''] });
 const fogli = {
   turbo: new SS('Turboanalisi', { Misure: new Sheet('Misure', misure, 400), Giorni: new Sheet('Giorni', [['Data']], 400), Impostazioni: new Sheet('Impostazioni', imp, 20) }),
-  NUT: new SS('Nutrition', {
-    Diario: new Sheet('Diario', diario),
-    Alimenti: new Sheet('Alimenti', [['Alimento'], ['Stima cena', 1, 'porz', 700, 50, 30, 25, 0, 0, 'Stime']]),
-  }),
-  GYM: new SS('Gym', { Sessioni: new Sheet('Sessioni', sessioni), Log: new Sheet('Log', log) }),
+  NUT: new SS('Nutrition', { Giorni: new Sheet('Giorni', dieta) }),
+  GYM: new SS('Gym', { Giorni: new Sheet('Giorni', palestra) }),
 };
 const gs = contesto(fogli);
-let chiamate = [];
-let rete = true;
-
-/* ---------- server statico ---------- */
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const server = http.createServer((req, res) => {
-  const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
-  if (!p.startsWith(ROOT) || !fs.existsSync(p)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
-  res.end(fs.readFileSync(p));
-});
-
 const misureFoglio = () => fogli.turbo.sheets.Misure.data.slice(1).filter(r => r.some(v => v !== '' && v !== undefined));
 const iso0 = iso(oggi);
 
 (async () => {
-  await new Promise(r => server.listen(0, r));
-  const base = `http://localhost:${server.address().port}/`;
-  // browser: CHROME se indicato, altrimenti Brave se installato, altrimenti il Chromium di Playwright
-  const exe = process.env.CHROME || ['/usr/bin/brave', '/usr/bin/chromium'].find(f => fs.existsSync(f));
-  const browser = await chromium.launch({ executablePath: exe });
-  let n = 0;
-  const ok = msg => { n++; console.log('ok  ' + msg); };
+  const app = await avvia(ROOT, gs);
+  const ok = contatore();
+  const chiamate = app.chiamate;
   for (const scheme of ['light', 'dark']) {
-    const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: SHOTS ? 2 : 1, colorScheme: scheme, serviceWorkers: 'block' });
-    const page = await ctx.newPage();
-    const errori = [];
-    page.on('pageerror', e => errori.push(e.message));
-    page.on('console', m => { if (m.type() === 'error' && !/INTERNET_DISCONNECTED/.test(m.text())) errori.push(m.text()); });
-    await page.route(SCRIPT_URL, async route => {
-      if (!rete) { await route.abort('internetdisconnected'); return; }
-      const body = JSON.parse(route.request().postData());
-      chiamate.push(body.action);
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(gs.handle_(body)) });
-    });
-    await page.goto(base);
+    const page = await app.pagina(scheme, { shots: Boolean(SHOTS) });
+    const errori = page.errori;
+    await page.goto(app.base);
     if (scheme === 'light') {
       // primo avvio: si apre Impostazioni
       assert.ok(await page.isVisible('#view-settings'));
@@ -134,7 +99,7 @@ const iso0 = iso(oggi);
       assert.strictEqual(await page.inputValue('.entry-row[data-k="passi"] input'), '');
       ok('passi fuori intervallo rifiutati');
       // senza rete: la modifica resta in coda e parte al ritorno
-      rete = false;
+      app.rete(false);
       await page.fill('.entry-row[data-k="passi"] input', '8500');
       await page.press('.entry-row[data-k="passi"] input', 'Enter');
       await page.waitForTimeout(300); // il primo invio fallisce (niente rete) prima della seconda modifica, che così si fonde
@@ -143,7 +108,7 @@ const iso0 = iso(oggi);
       await page.waitForTimeout(300);
       assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ta:outbox')).length), 1, 'modifiche fuse in una');
       assert.strictEqual(misureFoglio().find(r => gs.cellDate_(r[0]) === iso0)[3], '');
-      rete = true;
+      app.rete(true);
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       await page.waitForFunction(() => JSON.parse(localStorage.getItem('ta:outbox')).length === 0);
       assert.strictEqual(misureFoglio().find(r => gs.cellDate_(r[0]) === iso0)[3], 9000);
@@ -151,7 +116,7 @@ const iso0 = iso(oggi);
       ok('le misure di oggi non cambiano le statistiche, che si fermano a ieri');
       ok('offline: due modifiche fuse in coda, inviate al ritorno della rete (9.000 passi)');
       // "Con oggi": le statistiche includono subito il giorno in corso e ricopiano Nutrition e palestra
-      chiamate = [];
+      chiamate.length = 0;
       await page.click('#summary .periodo-seg button[data-p="oggi"]');
       await page.waitForSelector('#toast:not([hidden])');
       assert.ok(chiamate.includes('sync'), 'sincronizzazione chiesta');
@@ -239,9 +204,8 @@ const iso0 = iso(oggi);
     // nessuna scrittura verso le fonti, nessun errore in pagina
     assert.deepStrictEqual(errori, []);
     if (scheme === 'light') ok('nessun errore JavaScript');
-    await ctx.close();
+    await page.context().close();
   }
-  await browser.close();
-  server.close();
-  console.log(`\n${n} controlli end-to-end superati`);
-})().catch(e => { console.error(e); server.close(); process.exit(1); });
+  await app.chiudi();
+  console.log(`\n${ok.totale()} controlli end-to-end superati`);
+})().catch(e => { console.error(e); process.exit(1); });

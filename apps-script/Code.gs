@@ -5,11 +5,13 @@
  * (Estensioni > Apps Script) e pubblicato come applicazione web.
  * Tutte le richieste devono contenere il token salvato nelle proprietà
  * dello script (vedi setup()).
+ * Token, richieste, lock, backup e scrittura della scheda Giorni stanno in Comune.gs,
+ * il file comune alle tre app: nel progetto Apps Script vanno caricati tutti e due.
  *
  * Il foglio ha quattro schede:
  * - Misure: peso, girovita e passi, una riga al giorno, scritte dall'app;
- * - Giorni: kcal, macro e palestra di ogni giorno, ricopiati da Nutrition Panel
- *   e dalla Scheda allenamento con sincronizza() (i due fogli di origine si leggono soltanto);
+ * - Giorni: kcal, macro e palestra di ogni giorno, ricopiati con sincronizza() dalle schede Giorni
+ *   di Nutrition Panel e della Scheda allenamento (i due fogli di origine si leggono soltanto);
  * - Dashboard: formule sulle due schede sopra;
  * - Impostazioni: profilo, parametri di calcolo, ID dei fogli di origine.
  */
@@ -34,45 +36,17 @@ const IMP = {
   ID_NUTRITION: 18, ID_GYM: 19, ULTIMA_SYNC: 20,
 };
 
-// Nutrition Panel: Diario e Archivio hanno le stesse colonne
-// A Data, B Ora, C Pasto, D Alimento, E Quantità, F Unità, G Kcal, H Proteine, I Carboidrati, J Lipidi, ...
-const N = { DATA: 0, ALIMENTO: 3, QTA: 4, KCAL: 6, P: 7, C: 8, L: 9 };
-const N_COLS = 10;
-// Giorni stimati, come in Nutrition: voce di categoria "Stime" con quantità > 0,
-// oppure segnato a mano in Impostazioni N:O (Data, sì/no) dalla riga 4, che vince sull'automatico.
-const N_STIME_CAT = 'stime';
-const N_STIMA_COL = 14;
-
-// Scheda allenamento: Log e Archivio hanno le stesse colonne
-// A Data, B Ora, C Sessione, D Giorno, E Esercizio, F Serie n°, G Carico (kg), H Rip, I Tipo, ...
-const L = { DATA: 0, ORA: 1, SESS: 2, CARICO: 6, RIP: 7, TIPO: 8 };
-const L_COLS = 9;
-const L_VOLUME = 'volume (kg)'; // intestazione (chiave) della colonna Volume, calcolata dal foglio della palestra
-// Sessioni: A ID, B Data, C Programma, D Giorno, E Inizio, F Fine, G Note
-const S = { ID: 0, DATA: 1, INIZIO: 4, FINE: 5 };
-const S_COLS = 6;
+// Fogli di origine: Nutrition Panel e Scheda allenamento tengono ciascuno una scheda Giorni (una riga per giorno)
+// con le loro regole già applicate (giorni stimati, riscaldamento, volume, giorno che cambia alle 5).
+// Qui si legge solo quella, cercando le colonne per intestazione.
+const FONTI = {
+  dieta: { riga: IMP.ID_NUTRITION, app: 'Nutrition', colonne: { kcal: 'Kcal', p: 'Proteine', c: 'Carboidrati', l: 'Lipidi', stimato: 'Stimato' } },
+  palestra: { riga: IMP.ID_GYM, app: 'della palestra', colonne: { serie: 'Serie', volume: 'Volume (kg)', minuti: 'Minuti' } },
+};
 
 /* ------------------------------------------------------------------ */
 /* Dall'editor                                                         */
 /* ------------------------------------------------------------------ */
-
-/** Genera il token di accesso (esegui una volta dall'editor). */
-function setup() {
-  const props = PropertiesService.getScriptProperties();
-  let token = props.getProperty('TOKEN');
-  if (!token) {
-    token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
-    props.setProperty('TOKEN', token);
-  }
-  Logger.log('TOKEN: ' + token);
-  return token;
-}
-
-/** Rigenera il token (invalida quello vecchio sul telefono). */
-function resetToken() {
-  PropertiesService.getScriptProperties().deleteProperty('TOKEN');
-  return setup();
-}
 
 /**
  * Da eseguire dall'editor (una volta, e di nuovo quando cambiano i trigger): installa
@@ -118,83 +92,9 @@ const BACKUP = {
   PROP: 'BACKUP_CARTELLA_ID',
 };
 
-/**
- * Copia l'intero foglio nella cartella di backup con la data nel nome e tiene solo
- * le ultime BACKUP.TENERE copie. Una copia rinominata a mano non viene mai cestinata.
- */
-function backupFoglio() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const cartella = cartellaBackup_(ss);
-  const nome = BACKUP.PREFISSO + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  const lock = LockService.getScriptLock();
-  let preso = false;
-  try { lock.waitLock(60000); preso = true; } catch (err) { /* meglio un backup che nessuno */ }
-  let copia;
-  try {
-    SpreadsheetApp.flush();
-    copia = DriveApp.getFileById(ss.getId()).makeCopy(nome, cartella);
-  } finally {
-    if (preso) lock.releaseLock();
-  }
-  const r = ruotaBackup_(cartella, copia, nome);
-  Logger.log('Backup creato: ' + nome + '. Copie tenute: ' + r.tenute +
-    (r.cestinate.length ? '; nel cestino: ' + r.cestinate.join(', ') : '') + '.');
-  return { nome: nome, tenute: r.tenute, cestinate: r.cestinate };
-}
-
-function cartellaBackup_(ss) {
-  const props = PropertiesService.getScriptProperties();
-  const id = props.getProperty(BACKUP.PROP);
-  if (id) {
-    try {
-      const c = DriveApp.getFolderById(id);
-      if (!c.isTrashed()) return c;
-    } catch (err) { /* cartella cancellata: la ricrea */ }
-  }
-  const padri = DriveApp.getFileById(ss.getId()).getParents();
-  const padre = padri.hasNext() ? padri.next() : DriveApp.getRootFolder();
-  const uguali = padre.getFoldersByName(BACKUP.CARTELLA);
-  const c = uguali.hasNext() ? uguali.next() : padre.createFolder(BACKUP.CARTELLA);
-  props.setProperty(BACKUP.PROP, c.getId());
-  return c;
-}
-
-/** Tocca solo i file dal nome esatto "PREFISSO aaaa-mm-gg". */
-function ruotaBackup_(cartella, copia, nome) {
-  const re = new RegExp('^' + BACKUP.PREFISSO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\d{4}-\\d{2}-\\d{2}$');
-  const altre = [];
-  const it = cartella.getFilesByType(MimeType.GOOGLE_SHEETS);
-  while (it.hasNext()) {
-    const f = it.next();
-    if (f.getId() !== copia.getId() && re.test(f.getName())) altre.push(f);
-  }
-  const cestinate = [];
-  const via = f => { f.setTrashed(true); cestinate.push(f.getName()); };
-  altre.filter(f => f.getName() === nome).forEach(via);
-  altre.filter(f => f.getName() !== nome)
-    .sort((a, b) => (a.getName() < b.getName() ? 1 : -1))
-    .slice(BACKUP.TENERE - 1)
-    .forEach(via);
-  return { tenute: Math.min(altre.length - cestinate.length + 1, BACKUP.TENERE), cestinate: cestinate };
-}
-
 /* ------------------------------------------------------------------ */
 /* Web app                                                             */
 /* ------------------------------------------------------------------ */
-
-function doGet(e) {
-  return json_({ ok: false, error: 'Usa POST' });
-}
-
-function doPost(e) {
-  let body = {};
-  try {
-    body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-  } catch (err) {
-    return json_({ ok: false, error: 'JSON non valido' });
-  }
-  return json_(handle_(body));
-}
 
 function handle_(req) {
   try {
@@ -385,180 +285,57 @@ function fonte_(riga) {
   }
 }
 
-function righe_(ss, nome, cols) {
-  const s = ss.getSheetByName(nome);
-  if (!s || s.getLastRow() < 2) return [];
-  return s.getRange(2, 1, s.getLastRow() - 1, Math.min(cols, s.getMaxColumns())).getValues();
-}
-
 /**
- * Nutrition Panel: somma per giorno di kcal e macro dal Diario e dall'Archivio (i mesi condensati).
- * { 'yyyy-MM-dd': { kcal, p, c, l, stimato } }
+ * La scheda Giorni di un foglio di origine: { 'yyyy-MM-dd': { campo: valore } } con i campi di f.colonne.
+ * Errore chiaro se manca la scheda (script dell'altra app non aggiornato) o una colonna.
  */
-function leggiDieta_() {
-  const ss = fonte_(IMP.ID_NUTRITION);
-  const rows = righe_(ss, 'Archivio', N_COLS).concat(righe_(ss, 'Diario', N_COLS));
-  const stime = nomiStime_(ss);
-  const segnati = segnatiStima_(ss);
-  const out = {};
-  rows.forEach(r => {
-    const k = cellDate_(r[N.DATA]);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !String(r[N.ALIMENTO] || '').trim()) return;
-    const d = out[k] || (out[k] = { kcal: 0, p: 0, c: 0, l: 0, stimato: false });
-    d.kcal += num_(r[N.KCAL]); d.p += num_(r[N.P]); d.c += num_(r[N.C]); d.l += num_(r[N.L]);
-    if (stime[key_(r[N.ALIMENTO])] && num_(r[N.QTA]) > 0) d.stimato = true;
+function giorniFonte_(f) {
+  const ss = fonte_(f.riga);
+  const s = ss.getSheetByName('Giorni');
+  if (!s) throw new Error('Nel foglio ' + ss.getName() + ' manca la scheda Giorni: aggiorna lo script dell\'app ' + f.app);
+  const last = s.getLastRow();
+  const nc = Math.min(s.getMaxColumns(), 20);
+  const vals = s.getRange(1, 1, Math.max(last, 1), nc).getValues();
+  const head = vals[0].map(key_);
+  const idx = {};
+  Object.keys(f.colonne).forEach(c => {
+    idx[c] = head.indexOf(key_(f.colonne[c]));
+    if (idx[c] < 0) throw new Error('Nella scheda Giorni di ' + ss.getName() + ' manca la colonna ' + f.colonne[c]);
   });
-  Object.keys(segnati).forEach(k => { if (out[k]) out[k].stimato = segnati[k]; });
-  return out;
-}
-
-/** Nomi (chiave) degli alimenti di categoria Stime nel foglio Alimenti di Nutrition. */
-function nomiStime_(ss) {
   const out = {};
-  righe_(ss, 'Alimenti', 10).forEach(r => {
-    if (key_(r[9]) === N_STIME_CAT && String(r[0] || '').trim()) out[key_(r[0])] = true;
-  });
-  return out;
-}
-
-/** Giorni segnati a mano in Impostazioni N:O di Nutrition: { 'yyyy-MM-dd': true/false }. */
-function segnatiStima_(ss) {
-  const s = ss.getSheetByName('Impostazioni');
-  const out = {};
-  if (!s || s.getMaxColumns() < N_STIMA_COL + 1 || s.getLastRow() < 4) return out;
-  s.getRange(4, N_STIMA_COL, s.getLastRow() - 3, 2).getValues().forEach(r => {
+  vals.slice(1).forEach(r => {
     const k = cellDate_(r[0]);
-    const v = key_(r[1]);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v) return;
-    out[k] = v === 'sì' || v === 'si' || v === 'true' || v === 'vero' || v === 'x';
-  });
-  return out;
-}
-
-/**
- * Righe del Log (o dell'Archivio) della palestra, con in fondo (posizione L_COLS) il volume della serie:
- * quello della colonna Volume, che conta il peso corporeo negli esercizi a corpo libero e il doppio con
- * manubri e monolaterali; se la colonna manca o la cella è vuota, carico x ripetizioni.
- */
-function righePalestra_(ss, nome) {
-  const rows = righe_(ss, nome, L_COLS);
-  if (!rows.length) return rows;
-  const s = ss.getSheetByName(nome);
-  const col = s.getRange(1, 1, 1, s.getMaxColumns()).getValues()[0].map(key_).indexOf(L_VOLUME) + 1;
-  const vol = col ? s.getRange(2, col, rows.length, 1).getValues() : [];
-  return rows.map((r, i) => {
-    const v = vol[i] ? num_(vol[i][0]) : 0;
-    return r.concat(v > 0 ? v : num_(r[L.CARICO]) * num_(r[L.RIP]));
-  });
-}
-
-/**
- * Scheda allenamento: per giorno minuti di allenamento, serie e volume in kg (vedi righePalestra_),
- * senza le serie di riscaldamento, come nell'app della palestra.
- * La durata viene da Sessioni (Inizio-Fine); se manca la fine, dalla prima all'ultima serie registrata.
- * { 'yyyy-MM-dd': { minuti, serie, volume } }
- */
-function leggiPalestra_() {
-  const ss = fonte_(IMP.ID_GYM);
-  const log = righePalestra_(ss, 'Archivio').concat(righePalestra_(ss, 'Log'));
-  const sess = righe_(ss, 'Sessioni', S_COLS);
-  const tz = ss.getSpreadsheetTimeZone() || TZ; // gli orari vanno letti nel fuso con cui il foglio li ha scritti
-  const out = {};
-  const giorno = k => out[k] || (out[k] = { minuti: 0, serie: 0, volume: 0 });
-  const orari = {}; // sessione -> { data, min, max } in minuti dalla mezzanotte, dalle serie
-  log.forEach(r => {
-    const k = cellDate_(r[L.DATA]);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
-    const id = String(r[L.SESS] || '');
-    const t = minutiDi_(r[L.ORA], tz);
-    if (id && t !== null) {
-      const o = orari[id] || (orari[id] = { data: k, min: t, max: t });
-      o.min = Math.min(o.min, t); o.max = Math.max(o.max, t);
-    }
-    if (key_(r[L.TIPO]) === 'riscaldamento') return;
-    const g = giorno(k);
-    g.serie += 1;
-    g.volume += r[L_COLS];
+    const g = {};
+    Object.keys(idx).forEach(c => { g[c] = r[idx[c]]; });
+    out[k] = g;
   });
-  const viste = {};
-  sess.forEach(r => {
-    const id = String(r[S.ID] || '');
-    const k = cellDate_(r[S.DATA]);
-    if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
-    viste[id] = true;
-    const ini = minutiDi_(r[S.INIZIO], tz);
-    const fin = minutiDi_(r[S.FINE], tz);
-    const o = orari[id];
-    let durata = 0;
-    if (ini !== null && fin !== null) durata = fin >= ini ? fin - ini : fin + 1440 - ini;
-    else if (o) durata = o.max - Math.min(o.min, ini === null ? o.min : ini);
-    if (durata > 0) giorno(k).minuti += durata;
-  });
-  // sessioni di cui restano solo le serie (es. archiviate)
-  Object.keys(orari).forEach(id => {
-    if (viste[id]) return;
-    const o = orari[id];
-    if (o.max > o.min) giorno(o.data).minuti += o.max - o.min;
-  });
-  Object.keys(out).forEach(k => { out[k].volume = Math.round(out[k].volume); });
   return out;
+}
+
+/** Nutrition Panel: { 'yyyy-MM-dd': { kcal, p, c, l, stimato } }. */
+function leggiDieta_() {
+  const g = giorniFonte_(FONTI.dieta);
+  Object.keys(g).forEach(k => {
+    const x = g[k];
+    g[k] = { kcal: num_(x.kcal), p: num_(x.p), c: num_(x.c), l: num_(x.l), stimato: key_(x.stimato) === 'si' || key_(x.stimato) === 'sì' };
+  });
+  return g;
+}
+
+/** Scheda allenamento: { 'yyyy-MM-dd': { minuti, serie, volume } } (serie senza riscaldamento, volume in kg). */
+function leggiPalestra_() {
+  const g = giorniFonte_(FONTI.palestra);
+  Object.keys(g).forEach(k => {
+    const x = g[k];
+    g[k] = { minuti: num_(x.minuti), serie: num_(x.serie), volume: Math.round(num_(x.volume)) };
+  });
+  return g;
 }
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
-
-function ss_() {
-  return SpreadsheetApp.getActiveSpreadsheet();
-}
-
-function sheet_(name) {
-  const s = ss_().getSheetByName(name);
-  if (!s) throw new Error('Scheda mancante: ' + name);
-  return s;
-}
-
-function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
-}
-
-function checkToken_(token) {
-  const expected = PropertiesService.getScriptProperties().getProperty('TOKEN');
-  if (!expected) throw retry_('Token non configurato: esegui setup() nell\'editor Apps Script');
-  if (!token || String(token) !== expected) throw retry_('Token non valido');
-}
-
-/** Errore passeggero: l'app non scarta l'operazione, la riprova più tardi. */
-function retry_(msg) {
-  const err = new Error(msg);
-  err.retry = true;
-  return err;
-}
-
-function withLock_(fn) {
-  const lock = LockService.getScriptLock();
-  try {
-    lock.waitLock(20000);
-  } catch (err) {
-    throw retry_('Foglio occupato da un\'altra operazione: riprovo più tardi');
-  }
-  try {
-    return fn();
-  } finally {
-    SpreadsheetApp.flush();
-    lock.releaseLock();
-  }
-}
-
-function num_(v) {
-  if (v === '' || v === null || v === undefined) return 0;
-  const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
-  return isFinite(n) ? n : 0;
-}
-
-function numOrNull_(v) {
-  return v === '' || v === null || v === undefined ? null : num_(v);
-}
 
 function cella_(v) {
   return v === null || v === undefined ? '' : v;
@@ -571,12 +348,6 @@ function round1_(n) {
 /** Chiave per confrontare i nomi: maiuscole, spazi agli estremi e accenti non contano. */
 function key_(name) {
   return String(name || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-}
-
-/** Testo per una cella: se comincia con = + - @ lo forzo a testo con l'apostrofo. */
-function txt_(v) {
-  const s = String(v === null || v === undefined ? '' : v).trim().slice(0, 500);
-  return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
 function cambioGiorno_(v) {
@@ -596,31 +367,3 @@ function oggi_(now) {
   return fmtDate_(h < cambioGiorno_() ? new Date(now.getTime() - 864e5) : now);
 }
 
-function parseDate_(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
-  if (!m) throw new Error('Data non valida: ' + s);
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-}
-
-function cellDate_(v) {
-  if (v instanceof Date) return fmtDate_(v);
-  if (typeof v === 'string') {
-    const it = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v.trim());
-    if (it) return it[3] + '-' + ('0' + it[2]).slice(-2) + '-' + ('0' + it[1]).slice(-2);
-    return v.trim();
-  }
-  return '';
-}
-
-/**
- * Minuti dalla mezzanotte di un orario del foglio: una data del 1899 (letta nel fuso del foglio)
- * oppure un testo "HH:mm". null se vuoto.
- */
-function minutiDi_(v, tz) {
-  if (v instanceof Date) {
-    const s = Utilities.formatDate(v, tz || TZ, 'HH:mm').split(':');
-    return Number(s[0]) * 60 + Number(s[1]);
-  }
-  const m = /^(\d{1,2})[:.](\d{2})/.exec(String(v || '').trim());
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
