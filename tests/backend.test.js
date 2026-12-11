@@ -119,6 +119,16 @@ prova('sync: dieta da Diario + Archivio, giorni stimati automatici e a mano', ()
   assert.strictEqual(g['2026-11-29'].kcal, 800);
 });
 
+prova('sync: volume dalla colonna del foglio palestra (corpo libero, manubri), altrimenti carico x rip', () => {
+  const g = Object.assign({ turbo: turbo() }, fonti());
+  const riga = (n, carico, rip, tipo, vol) => [d('2026-12-02'), t('10:00'), 'sv', 'Pull', n, 1, carico, rip, tipo, '', '', 'x', 1, '', '', '', vol];
+  g.GYM.sheets.Log.data = [['Data', 'Ora', 'Sessione', 'Giorno', 'Esercizio', 'Serie n°', 'Carico (kg)', 'Rip', 'Tipo', 'Cedimento', 'Note', 'ID', 'Ordine', 'Monolaterale', 'Peso corporeo (kg)', 'e1RM (kg)', 'Volume (kg)'],
+    riga('Trazioni', 0, 12, 'normale', 1075.2), riga('Flye', 20, 10, 'normale', 400), riga('Flye', 10, 10, 'riscaldamento', 200), riga('Panca', 80, 6, 'normale', '')];
+  const c = contesto(g);
+  c.sync_();
+  const x = c.leggiPalestra_()['2026-12-02'];
+  assert.deepStrictEqual([x.serie, x.volume], [3, 1955]);
+});
 prova('sync: palestra senza riscaldamento, durata da Sessioni o dalle serie', () => {
   const g = Object.fromEntries(ctx.bootstrap_(0).giorni.map(x => [x.data, x]));
   assert.deepStrictEqual([g['2026-11-30'].minuti, g['2026-11-30'].serie, g['2026-11-30'].volume], [113, 2, 200]);

@@ -5,7 +5,7 @@ import { stime, mediaMobile } from './stime.js';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const APP_VERSION = '2026-12-11.1';
+const APP_VERSION = '2026-12-11.2';
 const API_TIMEOUT = 45 * 1000;
 const SYNC_MAX_AGE = 30 * 60 * 1000; // ricopio da Nutrition e palestra se l'ultima volta è più vecchia
 const NS = 'ta:';
@@ -481,10 +481,10 @@ function renderHistory() {
   // la tabella: ogni valore dei grafici si legge anche senza toccarli
   const righe = dates.slice().reverse().filter(d => M[d] || G[d]).map(d => {
     const m = M[d] || {}, g = G[d] || {};
-    return `<div class="dr"><span>${shortDay(d)}</span><span>${fmt(m.peso, 1)}</span><span>${g.kcal ? fmt(g.kcal) + (g.stimato ? '*' : '') : '–'}</span><span>${fmt(m.passi)}</span><span>${g.serie ? fmt(g.serie) : '–'}</span></div>`;
+    return `<div class="dr"><span>${shortDay(d)}</span><span>${fmt(m.peso, 1)}</span><span>${g.kcal ? fmt(g.kcal) + (g.stimato ? '*' : '') : '–'}</span><span>${fmt(m.passi)}</span><span>${g.serie ? fmt(g.serie) + (g.volume ? `<small>${fmt(g.volume)} kg</small>` : '') : '–'}</span></div>`;
   });
   cards.push(`<div class="card"><h2>Giorno per giorno</h2>${righe.length
-    ? `<div class="days"><div class="dr head"><span>Giorno</span><span>Peso</span><span>Kcal</span><span>Passi</span><span>Serie</span></div>${righe.join('')}</div><p class="muted small">* giorno stimato · serie di palestra senza riscaldamento${conOggi() ? ' · oggi è incluso ma ancora incompleto' : ''}</p>`
+    ? `<div class="days"><div class="dr head"><span>Giorno</span><span>Peso</span><span>Kcal</span><span>Passi</span><span>Serie</span></div>${righe.join('')}</div><p class="muted small">* giorno stimato · serie e kg di palestra senza riscaldamento${conOggi() ? ' · oggi è incluso ma ancora incompleto' : ''}</p>`
     : '<div class="empty">Nessun dato in questo periodo.</div>'}</div>`);
   el.innerHTML = periodoSeg() + cards.join('');
   $$('.chart', el).forEach(c => drawChart(c));

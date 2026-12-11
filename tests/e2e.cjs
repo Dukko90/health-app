@@ -209,6 +209,11 @@ const iso0 = iso(oggi);
       await page.click('#rangeSeg button[data-r="91"]');
       await page.waitForSelector('.chart svg');
       ok('cambio periodo a 3 mesi');
+      const palestra = await page.$$eval('.days .dr:not(.head) span:last-child', x => x.map(e => e.textContent));
+      assert.ok(palestra.includes('115.280 kg'), palestra.join(' '));
+      assert.ok(palestra.every(x => !x.includes("'")));
+      if (SHOTS) await page.locator('.days').screenshot({ path: path.join(SHOTS, 'giorni-light.png') });
+      ok('giorno per giorno: palestra in serie e kg, non in minuti');
       // selettore anche nello storico: "Con oggi" aggiunge il giorno in corso alla tabella
       const righe = () => page.$$eval('.days .dr:not(.head)', r => r.length);
       const primaR = await righe();

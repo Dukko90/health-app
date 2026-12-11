@@ -47,6 +47,7 @@ const N_STIMA_COL = 14;
 // A Data, B Ora, C Sessione, D Giorno, E Esercizio, F Serie n°, G Carico (kg), H Rip, I Tipo, ...
 const L = { DATA: 0, ORA: 1, SESS: 2, CARICO: 6, RIP: 7, TIPO: 8 };
 const L_COLS = 9;
+const L_VOLUME = 'volume (kg)'; // intestazione (chiave) della colonna Volume, calcolata dal foglio della palestra
 // Sessioni: A ID, B Data, C Programma, D Giorno, E Inizio, F Fine, G Note
 const S = { ID: 0, DATA: 1, INIZIO: 4, FINE: 5 };
 const S_COLS = 6;
@@ -435,14 +436,31 @@ function segnatiStima_(ss) {
 }
 
 /**
- * Scheda allenamento: per giorno minuti di allenamento, serie e volume (carico x ripetizioni),
+ * Righe del Log (o dell'Archivio) della palestra, con in fondo (posizione L_COLS) il volume della serie:
+ * quello della colonna Volume, che conta il peso corporeo negli esercizi a corpo libero e il doppio con
+ * manubri e monolaterali; se la colonna manca o la cella è vuota, carico x ripetizioni.
+ */
+function righePalestra_(ss, nome) {
+  const rows = righe_(ss, nome, L_COLS);
+  if (!rows.length) return rows;
+  const s = ss.getSheetByName(nome);
+  const col = s.getRange(1, 1, 1, s.getMaxColumns()).getValues()[0].map(key_).indexOf(L_VOLUME) + 1;
+  const vol = col ? s.getRange(2, col, rows.length, 1).getValues() : [];
+  return rows.map((r, i) => {
+    const v = vol[i] ? num_(vol[i][0]) : 0;
+    return r.concat(v > 0 ? v : num_(r[L.CARICO]) * num_(r[L.RIP]));
+  });
+}
+
+/**
+ * Scheda allenamento: per giorno minuti di allenamento, serie e volume in kg (vedi righePalestra_),
  * senza le serie di riscaldamento, come nell'app della palestra.
  * La durata viene da Sessioni (Inizio-Fine); se manca la fine, dalla prima all'ultima serie registrata.
  * { 'yyyy-MM-dd': { minuti, serie, volume } }
  */
 function leggiPalestra_() {
   const ss = fonte_(IMP.ID_GYM);
-  const log = righe_(ss, 'Archivio', L_COLS).concat(righe_(ss, 'Log', L_COLS));
+  const log = righePalestra_(ss, 'Archivio').concat(righePalestra_(ss, 'Log'));
   const sess = righe_(ss, 'Sessioni', S_COLS);
   const tz = ss.getSpreadsheetTimeZone() || TZ; // gli orari vanno letti nel fuso con cui il foglio li ha scritti
   const out = {};
@@ -460,7 +478,7 @@ function leggiPalestra_() {
     if (key_(r[L.TIPO]) === 'riscaldamento') return;
     const g = giorno(k);
     g.serie += 1;
-    g.volume += num_(r[L.CARICO]) * num_(r[L.RIP]);
+    g.volume += r[L_COLS];
   });
   const viste = {};
   sess.forEach(r => {
